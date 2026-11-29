@@ -61,7 +61,7 @@ export interface ShareInput {
   }>
 }
 
-/** Future implementation output; no generator is supplied in this working copy. */
+/** Browser-ready artifacts generated from an anonymized summary. */
 export interface ShareArtifacts {
   readonly url: string
   readonly qrPng: Blob

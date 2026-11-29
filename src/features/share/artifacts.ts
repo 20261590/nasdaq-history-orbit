@@ -26,17 +26,24 @@ export async function generateQrPng(url: string): Promise<Blob> {
   if (url.length > QR_MAX_URL_LENGTH) {
     throw new Error('공유 URL이 길어 QR 코드를 생성할 수 없습니다.')
   }
-  const dataUrl = await QRCode.toDataURL(url, {
-    type: 'image/png',
-    width: 320,
-    margin: 2,
-    errorCorrectionLevel: 'M',
-    color: {
-      dark: '#0f172a',
-      light: '#ffffff',
-    },
-  })
-  return dataUrlToBlob(dataUrl)
+  for (const errorCorrectionLevel of ['H', 'Q', 'M', 'L'] as const) {
+    try {
+      const dataUrl = await QRCode.toDataURL(url, {
+        type: 'image/png',
+        width: 320,
+        margin: 4,
+        errorCorrectionLevel,
+        color: {
+          dark: '#0f172a',
+          light: '#ffffff',
+        },
+      })
+      return dataUrlToBlob(dataUrl)
+    } catch {
+      // Retry dense payloads with the next available correction level.
+    }
+  }
+  throw new Error('공유 URL을 QR 코드에 담을 수 없습니다.')
 }
 
 function drawRoundedRect(

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { Vector3 } from 'three'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { cameraHistory, cameraStops, openCameraHistory } from './fixture'
 import type { CameraFrame } from './main'
 
@@ -64,6 +64,7 @@ export function maximumRate(frames: readonly CameraFrame[]): number {
   return rate
 }
 export async function save(name: string, frames: readonly CameraFrame[]) {
+  await mkdir('docs/evidence/motion', { recursive: true })
   await writeFile(`docs/evidence/motion/${name}.json`, JSON.stringify({
     frames, minimumRadius: Math.min(...frames.map(frame => frame.radius)),
     maximumRadius: Math.max(...frames.map(frame => frame.radius)), maximumWorldUnitsPerMs: maximumRate(frames),

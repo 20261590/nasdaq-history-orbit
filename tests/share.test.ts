@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { deflateSync, strToU8 } from 'fflate'
 import {
   buildShareUrl,
+  encodeShareInput,
+  findPeakHour,
+  formatPercent,
   formatUtcPeriod,
+  hasShareFragment,
   parseShareFragment,
 } from '../src/features/share/codec'
 import { generateQrPng } from '../src/features/share/artifacts'
@@ -55,12 +60,52 @@ describe('share codec and artifacts', () => {
     if (decoded.ok) {
       expect(decoded.data).toEqual(sampleInput)
     }
+    expect(hasShareFragment(hash)).toBe(true)
+  })
+
+  it('preserves a Pages subpath while dropping query credentials and old fragments', () => {
+    const url = buildShareUrl(
+      sampleInput,
+      'https://user:password@example.com/nasdaq-history-orbit/?token=secret#old',
+    )
+    const parsed = new URL(url)
+
+    expect(parsed.pathname).toBe('/nasdaq-history-orbit/')
+    expect(parsed.search).toBe('')
+    expect(parsed.username).toBe('')
+    expect(parsed.password).toBe('')
+    expect(parsed.hash).toMatch(/^#v=1&d=[A-Za-z0-9_-]+$/)
+  })
+
+  it('uses unpadded Base64URL and rejects fields outside the strict contract', () => {
+    const encoded = encodeShareInput(sampleInput)
+    expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/)
+    expect(encoded).not.toContain('=')
+
+    const privateInput = {
+      ...sampleInput,
+      url: 'https://example.com/?token=never-share',
+      ip: '203.0.113.8',
+    }
+    expect(() => encodeShareInput(privateInput)).toThrow()
   })
 
   it('rejects unsupported versions and corrupted payloads', () => {
     expect(parseShareFragment('#v=99&d=abc').ok).toBe(false)
     expect(parseShareFragment('#v=1&d=!!!invalid!!!').ok).toBe(false)
     expect(parseShareFragment('#v=1').ok).toBe(false)
+    expect(parseShareFragment('#v=1&v=1&d=abc').ok).toBe(false)
+    expect(parseShareFragment('#v=1&d=abc&token=secret').ok).toBe(false)
+  })
+
+  it('bounds decompression before parsing untrusted data', () => {
+    const bomb = Buffer.from(deflateSync(strToU8('x'.repeat(65_537)))).toString('base64url')
+    const result = parseShareFragment(`#v=1&d=${bomb}`)
+
+    expect(result).toEqual({
+      ok: false,
+      error: '압축 해제 크기가 허용 한도를 초과했습니다.',
+    })
   })
 
   it('formats UTC period excluding endDayExclusive', () => {
@@ -68,6 +113,12 @@ describe('share codec and artifacts', () => {
       '2025-11-08 (UTC)',
     )
     expect(formatUtcPeriod(null)).toBe('기간 정보 없음')
+    expect(formatUtcPeriod({ startDay: 20400, endDayExclusive: 20403 })).toBe(
+      '2025-11-08 — 2025-11-10 (UTC)',
+    )
+    expect(formatPercent(0.833)).toBe('83.3%')
+    expect(findPeakHour(Array(24).fill(0))).toBeNull()
+    expect(findPeakHour(sampleInput.activity.hours)).toBe(22)
   })
 
   it('generates QR PNG blob', async () => {
@@ -75,5 +126,8 @@ describe('share codec and artifacts', () => {
     const blob = await generateQrPng(url)
     expect(blob.type).toBe('image/png')
     expect(blob.size).toBeGreaterThan(100)
+    expect([...new Uint8Array(await blob.arrayBuffer()).slice(0, 8)]).toEqual([
+      137, 80, 78, 71, 13, 10, 26, 10,
+    ])
   })
 })
