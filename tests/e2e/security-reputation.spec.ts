@@ -110,7 +110,7 @@ test('expired evidence becomes stale without automatic requests and explicit rec
   expect(calls).toHaveLength(firstRequestCount * 2)
 })
 
-test('analysis exclusion removes the URL from reputation targets while Share stays unimplemented', async ({ page }) => {
+test('analysis exclusion removes the URL from reputation targets and Share aggregates', async ({ page }) => {
   const calls = await mockGoogle(page)
   const panel = await openSecurity(page, records.slice(0, 3))
   await page.getByRole('combobox', { name: '탐지 종류', exact: true }).selectOption('authentication')
@@ -125,5 +125,7 @@ test('analysis exclusion removes the URL from reputation targets while Share sta
     expect(Buffer.from(prefix, 'base64').equals(forbidden)).toBe(false)
   }
   await page.getByRole('button', { name: '결과 공유', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: '나의 궤도 공유' })).toContainText('NOT IMPLEMENTED')
+  const share = page.getByRole('dialog', { name: '나의 궤도 공유' })
+  await expect(share.getByLabel('압축 공유 URL')).toHaveValue(/#v=1&d=/)
+  await expect(share.locator('.share-kpi').first()).toContainText('2건')
 })

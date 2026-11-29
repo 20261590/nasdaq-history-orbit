@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { actualRenderer } from './renderer'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const records = [
   { url: 'https://github.com/private?token=never-share', timestamp: '2026-11-10T09:12:34Z', title: '<img src=x onerror=alert(1)>' },
@@ -41,7 +41,7 @@ async function mockWire(page: Page) {
 
 test.beforeAll(async () => { await mkdir('docs/evidence', { recursive: true }) })
 
-test('upload consent globe analytics playback and filters remain local', async ({ page }) => {
+test('upload consent globe analytics playback filters and sharing remain local', async ({ page, context }) => {
   const providerRequests: string[] = []
   page.on('request', request => { if (/dns\.google|get\.geojs/.test(request.url())) providerRequests.push(request.url()) })
   await mockWire(page)
@@ -84,8 +84,44 @@ test('upload consent globe analytics playback and filters remain local', async (
   await page.getByRole('button', { name: '결과 공유' }).click()
   const dialog = page.getByRole('dialog', { name: '나의 궤도 공유' })
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('status')).toContainText('결과 공유 기능은 팀원 개발 및 통합 예정입니다.')
-  await expect(dialog).toContainText('NOT IMPLEMENTED')
+  const shareUrlInput = dialog.getByLabel('압축 공유 URL')
+  await expect(shareUrlInput).toHaveValue(/#v=1&d=[A-Za-z0-9_-]+/)
+  const shareUrl = await shareUrlInput.inputValue()
+  expect(shareUrl).not.toMatch(/never-share|private-query|github\.com|naver\.com|223\.130/)
+
+  const qrDownloadPromise = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'QR PNG 저장' }).click()
+  const qrDownload = await qrDownloadPromise
+  expect(qrDownload.suggestedFilename()).toBe('history-orbit-qr.png')
+  const qrPath = await qrDownload.path()
+  expect(qrPath).not.toBeNull()
+  expect([...await readFile(qrPath as string).then(data => data.subarray(0, 8))]).toEqual([
+    137, 80, 78, 71, 13, 10, 26, 10,
+  ])
+
+  const resultDownloadPromise = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: '결과 PNG 저장' }).click()
+  const resultDownload = await resultDownloadPromise
+  expect(resultDownload.suggestedFilename()).toBe('history-orbit-summary.png')
+  const resultPath = await resultDownload.path()
+  expect(resultPath).not.toBeNull()
+  expect([...await readFile(resultPath as string).then(data => data.subarray(0, 8))]).toEqual([
+    137, 80, 78, 71, 13, 10, 26, 10,
+  ])
+
+  const restoredRequests: string[] = []
+  const restoredPage = await context.newPage()
+  restoredPage.on('request', request => {
+    if (/dns\.google|get\.geojs/.test(request.url())) restoredRequests.push(request.url())
+  })
+  await restoredPage.goto(shareUrl)
+  const restoredDialog = restoredPage.getByRole('dialog', { name: '나의 궤도 공유' })
+  await expect(restoredDialog).toBeVisible()
+  await expect(restoredDialog.locator('[data-share-status="restored"]')).toBeVisible()
+  await expect(restoredDialog).toContainText('공유 링크에서 복원된 익명 요약 리포트')
+  await expect(restoredDialog).toContainText('총 방문 이벤트')
+  expect(restoredRequests).toEqual([])
+  await restoredPage.close()
   await expect(page.getByTestId('total-visits')).toHaveText('8회')
 })
 
@@ -104,11 +140,11 @@ test('mobile demo responsive layout preserves chart and placeholder controls', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-test('legacy share fragment and malformed upload fail safely without provider calls', async ({ page }) => {
+test('invalid share fragment and malformed upload fail safely without provider calls', async ({ page }) => {
   const requests: string[] = []
   page.on('request', request => { if (/dns\.google|get\.geojs/.test(request.url())) requests.push(request.url()) })
-  await page.goto('/#v=1&d=broken')
-  await expect(page.getByRole('alert')).toContainText('공유 링크 복원은 NOT IMPLEMENTED 상태입니다.')
+  await page.goto('/#v=1&d=!!!invalid!!!')
+  await expect(page.getByRole('alert')).toContainText('공유 링크를 복원할 수 없습니다')
   await page.screenshot({ path: 'docs/evidence/error-desktop.png', fullPage: true })
   await page.getByRole('button', { name: '공유 닫기' }).click()
   await page.getByTestId('file-upload').setInputFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{') })

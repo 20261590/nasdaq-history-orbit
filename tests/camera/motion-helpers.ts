@@ -5,7 +5,7 @@ import { capture, destinationError, first, last, maximumRate, position, seek } f
 import { openCameraHistory } from './fixture'
 import { expectedPoint, motionHistory, stops } from './motion-fixture'
 import type { Stop } from './motion-fixture'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { Quaternion, Vector3 } from 'three'
 
 export async function openJourney(page: Page, route: readonly Stop[], speed = 1) {
@@ -121,6 +121,7 @@ export function verifyJourney(frames: readonly CameraFrame[], route: readonly St
   }
 }
 export async function saveTrace(page: Page, name: string, frames: readonly CameraFrame[]) {
+  await mkdir('docs/evidence/motion', { recursive: true })
   await writeFile(`docs/evidence/motion/${name}.json`, JSON.stringify({
     frames, elapsedMs: last(frames).rafTime - first(frames).rafTime,
     states: [...new Set(frames.map(frame => frame.phase))], maximumRate: maximumRate(frames),

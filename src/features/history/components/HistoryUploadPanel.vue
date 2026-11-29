@@ -34,7 +34,7 @@ function drop(event: DragEvent) {
         <p>Google Takeout의 Chrome <code>Browser History</code>, 또는 <code>url</code>과 <code>timestamp</code>, <code>lastVisitTime</code>, <code>visitTime</code>을 가진 배열을 지원합니다. 시각은 ISO 문자열 또는 Unix 초·밀리초입니다. Takeout은 <code>time_usec</code>를 사용합니다.</p>
         <code>[{"url":"https://example.com","timestamp":"2026-11-10T09:00:00Z"}]</code>
       </details>
-      <p class="privacy-note">원본 파일은 기기를 떠나지 않습니다. 위치 조회는 별도의 동의를 받은 뒤 진행합니다. 결과 공유 기능은 팀원 개발 및 통합 예정입니다.</p>
+      <p class="privacy-note">원본 파일은 기기를 떠나지 않습니다. 위치 조회는 별도의 동의를 받은 뒤 진행합니다. 공유 링크에는 원본 URL·사이트명·IP가 아닌 익명 집계만 포함됩니다.</p>
     </div>
     <div class="welcome-orbit" aria-hidden="true">
       <img class="earth-preview" :src="earthPreview" width="684" height="640" alt="" fetchpriority="high">
