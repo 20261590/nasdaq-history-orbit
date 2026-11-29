@@ -1,5 +1,6 @@
-import ky from 'ky'
+import ky, { TimeoutError } from 'ky'
 import { z } from 'zod'
+import { decodeHashSearchResponse } from './protobuf'
 import { SafeBrowsingError, threatTypes } from './types'
 import type { HashSearchReply, ThreatType } from './types'
 
@@ -68,12 +69,12 @@ export async function searchHashes(
     || unique.some(prefix => normalizedHash(prefix, 4) === null)) {
     throw new SafeBrowsingError('INVALID_RESPONSE')
   }
-  const params = new URLSearchParams({ alt: 'json' })
+  const params = new URLSearchParams()
   for (const prefix of unique) params.append('hashPrefixes', prefix)
   try {
     const response = await ky.get('https://safebrowsing.googleapis.com/v5/hashes:search', {
       searchParams: params,
-      headers: { 'X-Goog-Api-Key': apiKey },
+      headers: { 'X-Goog-Api-Key': apiKey, Accept: 'application/x-protobuf' },
       retry: 0,
       throwHttpErrors: false,
       timeout: 10_000,
@@ -83,21 +84,28 @@ export async function searchHashes(
       redirect: 'error',
     })
     if (!response.ok) {
-      if ([400, 401, 403].includes(response.status)) {
-        throw new SafeBrowsingError('AUTH', response.status)
-      }
+      if (response.status === 400) throw new SafeBrowsingError('BAD_REQUEST', response.status)
+      if (response.status === 401) throw new SafeBrowsingError('UNAUTHENTICATED', response.status)
+      if (response.status === 403) throw new SafeBrowsingError('FORBIDDEN', response.status)
       if (response.status === 429) throw new SafeBrowsingError('RATE_LIMITED', response.status)
+      if (response.status >= 500) throw new SafeBrowsingError('SERVER_ERROR', response.status)
       throw new SafeBrowsingError('NETWORK', response.status)
     }
-    let input: unknown
-    try {
-      input = await response.json()
-    } catch {
-      throw new SafeBrowsingError('INVALID_RESPONSE')
+    const contentType = response.headers.get('Content-Type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType === 'application/x-protobuf') {
+      return decodeHashSearchResponse(new Uint8Array(await response.arrayBuffer()))
     }
-    return parseHashSearchResponse(input)
+    if (contentType === 'application/json') {
+      try { return parseHashSearchResponse(await response.json()) }
+      catch (error) {
+        if (error instanceof SafeBrowsingError) throw error
+        throw new SafeBrowsingError('INVALID_RESPONSE')
+      }
+    }
+    throw new SafeBrowsingError('INVALID_RESPONSE')
   } catch (error) {
     if (error instanceof SafeBrowsingError) throw error
+    if (error instanceof TimeoutError) throw new SafeBrowsingError('TIMEOUT')
     throw new SafeBrowsingError(signal.aborted ? 'CANCELLED' : 'NETWORK')
   }
 }

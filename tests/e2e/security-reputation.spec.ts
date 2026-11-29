@@ -14,6 +14,26 @@ const digest = (expression: string) => createHash('sha256').update(expression).d
 const threatHash = digest(`example.com/bad?access_token=${secret}`)
 const collisionHash = Buffer.from(digest('example.net/collision'))
 collisionHash[31] = (collisionHash[31] ?? 0) ^ 1
+const protoVarint = (input: number) => {
+  const bytes: number[] = []
+  let value = input
+  do {
+    const next = value & 0x7f
+    value = Math.floor(value / 128)
+    bytes.push(value === 0 ? next : next | 0x80)
+  } while (value !== 0)
+  return Buffer.from(bytes)
+}
+const protoBytes = (field: number, value: Buffer) =>
+  Buffer.concat([protoVarint((field << 3) | 2), protoVarint(value.length), value])
+const protoEnum = (field: number, value: number) =>
+  Buffer.concat([protoVarint(field << 3), protoVarint(value)])
+const hashSearchResponse = (hashes: readonly Buffer[], durationSeconds: number) => Buffer.concat([
+  ...hashes.map(hash => protoBytes(1, Buffer.concat([
+    protoBytes(1, hash), protoBytes(2, protoEnum(1, 1)),
+  ]))),
+  protoBytes(2, protoEnum(1, durationSeconds)),
+])
 
 async function openSecurity(page: Page, input: unknown = records) {
   await page.goto('/')
@@ -36,10 +56,11 @@ async function mockGoogle(page: Page, duration = '600s', status = 200) {
     calls.push(url.href)
     const prefixes = url.searchParams.getAll('hashPrefixes').map(value => Buffer.from(value, 'base64'))
     const fullHashes = [threatHash, collisionHash].filter(hash =>
-      prefixes.some(prefix => prefix.equals(hash.subarray(0, 4)))).map(hash => ({
-      fullHash: hash.toString('base64'), fullHashDetails: [{ threatType: 'MALWARE', attributes: [] }],
-    }))
-    await route.fulfill({ status, json: status === 200 ? { fullHashes, cacheDuration: duration } : { error: { code: status } } })
+      prefixes.some(prefix => prefix.equals(hash.subarray(0, 4))))
+    const seconds = Number.parseInt(duration, 10)
+    await route.fulfill(status === 200
+      ? { status, body: hashSearchResponse(fullHashes, seconds), contentType: 'application/x-protobuf' }
+      : { status, json: { error: { code: status } } })
   })
   return calls
 }
@@ -64,7 +85,7 @@ test('deployment key needs no personal input while consent gates requests and ex
   for (const value of calls) {
     const request = new URL(value)
     expect(request.pathname).toBe('/v5/hashes:search')
-    expect(request.searchParams.get('alt')).toBe('json')
+    expect(request.searchParams.has('alt')).toBe(false)
     expect(request.searchParams.has('key')).toBe(false)
     for (const prefix of request.searchParams.getAll('hashPrefixes')) expect(Buffer.from(prefix, 'base64')).toHaveLength(4)
   }
@@ -84,7 +105,7 @@ test('deployment key needs no personal input while consent gates requests and ex
   await expect(panel.locator('[data-reputation-status="NOT_CHECKED"]')).toHaveCount(3)
 })
 
-test('Google authentication failure never appears as a threat miss', async ({ page }) => {
+test('Google permission failure never appears as a threat miss', async ({ page }) => {
   await mockGoogle(page, '600s', 403)
   const panel = await openSecurity(page, records.slice(0, 1))
   await allowLookup(page)
@@ -92,7 +113,11 @@ test('Google authentication failure never appears as a threat miss', async ({ pa
   await expect(panel.locator('[data-reputation-status="CHECK_FAILED"]')).toHaveCount(1)
   await expect(panel.locator('[data-reputation-status="NO_KNOWN_THREAT"]')).toHaveCount(0)
   await expect(panel.locator('[data-reputation-status="KNOWN_THREAT"]')).toHaveCount(0)
-  await expect(panel).toContainText('API 키·API 사용 설정·v5 접근 권한')
+  await expect(panel).toContainText('Google 확인 완료 0 / 1개 URL · 실패 1개 · 미검사 0개')
+  await expect(panel).toContainText('Google 확인에 성공한 URL이 없습니다. 전체 검사가 실패')
+  await expect(panel).toContainText('FORBIDDEN')
+  await expect(panel).toContainText('HTTP 403')
+  await expect(panel).toContainText('API 사용 설정·웹사이트 제한')
 })
 
 test('expired evidence becomes stale without automatic requests and explicit recheck refreshes it', async ({ page }) => {

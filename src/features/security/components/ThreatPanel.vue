@@ -28,8 +28,12 @@ const threatLabels: Readonly<Record<ThreatType, string>> = {
   UNWANTED_SOFTWARE: '원치 않는 소프트웨어', POTENTIALLY_HARMFUL_APPLICATION: '유해할 수 있는 앱',
 }
 const failureLabels: Readonly<Record<FailureCode, string>> = {
-  AUTH: 'API 키·API 사용 설정·v5 접근 권한을 확인해 주세요.',
+  BAD_REQUEST: '요청 형식이 Google Safe Browsing v5 명세와 맞지 않습니다.',
+  UNAUTHENTICATED: 'API 키 인증에 실패했습니다. 키가 유효한지 확인해 주세요.',
+  FORBIDDEN: 'API 사용 설정·웹사이트 제한·Safe Browsing API 권한을 확인해 주세요.',
   RATE_LIMITED: 'Google 호출 한도를 초과했습니다. 잠시 후 사용량을 확인하고 다시 검사해 주세요.',
+  SERVER_ERROR: 'Google Safe Browsing 서비스가 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+  TIMEOUT: 'Google 응답 시간이 초과되었습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.',
   NETWORK: '네트워크·CORS·호스트의 CSP 설정을 확인해 주세요.',
   INVALID_RESPONSE: 'Google 응답을 검증하지 못했습니다.',
   INVALID_URL: '이 URL의 해시 표현을 만들지 못했습니다.',
@@ -50,7 +54,8 @@ const rows = computed(() => {
   const results = new Map(state.value.results.map(result => [result.id, result]))
   return targets.value.map(({ id, maskedUrl, siteLabel }) => ({
     id, maskedUrl, siteLabel,
-    result: results.get(id) ?? { id, status: 'NOT_CHECKED', threats: [], checkedAt: null, expiresAt: null, error: null } satisfies ReputationResult,
+    result: results.get(id) ?? { id, status: 'NOT_CHECKED', threats: [], checkedAt: null,
+      expiresAt: null, error: null, httpStatus: null } satisfies ReputationResult,
   }))
 })
 const counts = computed(() => {
@@ -58,6 +63,11 @@ const counts = computed(() => {
   for (const row of rows.value) result[row.result.status]++
   return result
 })
+const failureSummary = computed(() => Object.entries(state.value.failureCounts)
+  .filter((entry): entry is [FailureCode, number] => entry[1] !== undefined && entry[1] > 0)
+  .map(([code, count]) => ({ code, count, label: failureLabels[code] })))
+const wholeServiceFailure = computed(() => !state.value.running && state.value.requests > 0
+  && state.value.completed === 0 && state.value.failed > 0)
 const filtered = computed(() => rows.value.filter(row => !statusFilter.value || row.result.status === statusFilter.value))
 const apiKeySelection = computed(() => selectSafeBrowsingApiKey(deploymentSafeBrowsingApiKey, personalApiKey.value))
 const hasDeploymentKey = deploymentSafeBrowsingApiKey.length > 0
@@ -131,8 +141,9 @@ onUnmounted(() => { alive = false; generation++; engine.clear(); clearTimeout(fr
     <p class="small muted">재검사는 유효한 캐시도 새로 조회합니다. 일반 검사는 캐시를 재사용하며 조회 시각을 갱신하지 않습니다. 요청·동시성 상한과 Google 할당량에 따라 일부 URL은 미검사로 남을 수 있습니다.</p>
     <p v-if="!targets.length" role="status">검사 대상 URL이 없습니다. 방문기록과 분석 제외 설정을 확인해 주세요.</p>
     <p v-if="message" role="alert">{{ message }}</p>
+    <p v-if="wholeServiceFailure" class="warning" role="alert">Google 확인에 성공한 URL이 없습니다. 전체 검사가 실패했으며 실패 결과를 안전한 URL로 간주하지 않았습니다.</p>
     <progress :value="state.completed" :max="targets.length || 1" aria-label="Google 위험 점검 진행률" />
-    <p role="status">{{ state.running ? '검사 중' : '대기' }} · 처리 {{ state.completed }} / {{ targets.length }}개 URL · 이번 요청 {{ state.requests }}회</p>
+    <p role="status">{{ state.running ? '검사 중' : '대기' }} · Google 확인 완료 {{ state.completed }} / {{ targets.length }}개 URL · 실패 {{ state.failed }}개 · 미검사 {{ state.unchecked }}개 · 이번 요청 {{ state.requests }}회</p>
     <dl class="reputation-metrics">
       <div><dt>전체 대상 URL</dt><dd>{{ targets.length }}</dd></div>
       <div><dt>검사 완료 URL</dt><dd>{{ counts.KNOWN_THREAT + counts.NO_KNOWN_THREAT }}</dd></div>
@@ -142,6 +153,10 @@ onUnmounted(() => { alive = false; generation++; engine.clear(); clearTimeout(fr
       <div><dt>검사 실패</dt><dd>{{ counts.CHECK_FAILED }}</dd></div>
       <div><dt>재검사 필요</dt><dd>{{ counts.STALE }}</dd></div>
     </dl>
+    <section v-if="failureSummary.length" aria-labelledby="failure-summary-title">
+      <h3 id="failure-summary-title">실패 유형</h3>
+      <ul><li v-for="failure in failureSummary" :key="failure.code"><strong>{{ failure.code }}</strong> {{ failure.count }}건 · {{ failure.label }}</li></ul>
+    </section>
     <p>마지막 Google 확인: {{ dateText(state.lastCheckedAt) }}</p>
     <p class="small muted">캐시가 만료되거나 Google 확인 후 30분이 지나면 STALE로 전환합니다. 오래된 결과는 현재 위험 경고로 표시하지 않습니다.</p>
     <label>위험 점검 결과 필터<select v-model="statusFilter"><option value="">전체 상태</option><option v-for="(label, status) in labels" :key="status" :value="status">{{ label }}</option></select></label>
@@ -151,7 +166,7 @@ onUnmounted(() => { alive = false; generation++; engine.clear(); clearTimeout(fr
         <p class="masked-preview">{{ row.maskedUrl }}</p>
         <p v-if="row.result.status === 'KNOWN_THREAT'" class="warning">위험 가능성: {{ row.result.threats.map(type => threatLabels[type]).join(', ') }}. 실제 악성 여부를 보장하는 판정은 아닙니다.</p>
         <p v-if="row.result.status === 'KNOWN_THREAT'" class="small"><a href="https://developers.google.com/safe-browsing/v4/advisory" target="_blank" rel="noopener noreferrer">Advisory provided by Google</a> · 오탐과 누락이 있을 수 있습니다.</p>
-        <p v-if="row.result.error" class="small">{{ failureLabels[row.result.error] }}</p>
+        <p v-if="row.result.error" class="small"><strong>{{ row.result.error }}</strong><template v-if="row.result.httpStatus !== null"> · HTTP {{ row.result.httpStatus }}</template> · {{ failureLabels[row.result.error] }}</p>
         <p class="small muted">{{ dateText(row.result.checkedAt) }}</p>
       </li>
     </ol>

@@ -19,6 +19,7 @@ type CacheEntry = {
   readonly expiresAt: number
 }
 type PendingTarget = { readonly index: number; readonly hashes: readonly Hash[] }
+type ScanFailure = { readonly code: FailureCode; readonly httpStatus: number | null }
 
 /** Session-only cache; a single sequential dispatcher stays below two concurrent calls and four calls/second. */
 export class SafeBrowsingEngine {
@@ -38,11 +39,19 @@ export class SafeBrowsingEngine {
         && result.checkedAt !== null && result.expiresAt !== null
         && now >= Math.min(result.expiresAt, result.checkedAt + freshForMs)
         ? { ...result, status: 'STALE' as const } : result)
+    const failureCounts: Partial<Record<FailureCode, number>> = {}
+    for (const result of results) {
+      if (result.error !== null) failureCounts[result.error] = (failureCounts[result.error] ?? 0) + 1
+    }
     return {
       results,
       total: results.length,
       completed: results.filter(result =>
-        result.status !== 'NOT_CHECKED').length,
+        result.status === 'KNOWN_THREAT' || result.status === 'NO_KNOWN_THREAT').length,
+      failed: results.filter(result => result.status === 'CHECK_FAILED').length,
+      unchecked: results.filter(result => result.status === 'NOT_CHECKED').length,
+      stale: results.filter(result => result.status === 'STALE').length,
+      failureCounts,
       requests: this.requests,
       running: this.running,
       lastCheckedAt: results.reduce<number | null>((last, result) =>
@@ -62,7 +71,7 @@ export class SafeBrowsingEngine {
     this.controller = null
     this.running = false
     this.results = this.results.map(result => result.status === 'NOT_CHECKED'
-      ? { ...result, error: 'CANCELLED' } : result)
+      ? { ...result, error: 'CANCELLED', httpStatus: null } : result)
     this.publish()
     this.onUpdate = undefined
   }
@@ -85,11 +94,12 @@ export class SafeBrowsingEngine {
     this.requests = 0
     this.results = targets.map(({ id }) => ({
       id, status: 'NOT_CHECKED', threats: [], checkedAt: null, expiresAt: null, error: null,
+      httpStatus: null,
     }))
     const blocked: FailureCode | null = !options.consent ? 'CONSENT_REQUIRED'
       : !options.apiKey.trim() ? 'KEY_REQUIRED' : null
     if (blocked !== null) {
-      this.results = this.results.map(result => ({ ...result, error: blocked }))
+      this.results = this.results.map(result => ({ ...result, error: blocked, httpStatus: null }))
       this.publish()
       this.onUpdate = undefined
       this.controller = null
@@ -110,14 +120,14 @@ export class SafeBrowsingEngine {
         pending.push({ index, hashes: await hashes })
       } catch {
         if (this.generation !== generation) return this.snapshot()
-        this.results[index] = { ...this.results[index], error: 'INVALID_URL' }
+        this.results[index] = { ...this.results[index], error: 'INVALID_URL', httpStatus: null }
       }
       if (this.generation !== generation) return this.snapshot()
     }
 
     const prefixSet = new Set(pending.flatMap(target => target.hashes.map(hash => hash.prefix)))
     const fresh = new Map<string, CacheEntry>()
-    const failures = new Map<string, FailureCode>()
+    const failures = new Map<string, ScanFailure>()
     const entry = (prefix: string): CacheEntry | undefined => {
       const fetched = fresh.get(prefix)
       if (fetched !== undefined) return fetched
@@ -133,12 +143,12 @@ export class SafeBrowsingEngine {
 
     const resolveResults = (): void => {
       for (const { index, hashes } of pending) {
-        const problem = hashes.map(hash => failures.get(hash.prefix)).find(code => code !== undefined)
+        const problem = hashes.map(hash => failures.get(hash.prefix)).find(failure => failure !== undefined)
         if (problem !== undefined) {
           this.results[index] = {
             id: targets[index].id,
-            status: problem === 'REQUEST_LIMIT' ? 'NOT_CHECKED' : 'CHECK_FAILED', threats: [],
-            checkedAt: null, expiresAt: null, error: problem,
+            status: problem.code === 'REQUEST_LIMIT' ? 'NOT_CHECKED' : 'CHECK_FAILED', threats: [],
+            checkedAt: null, expiresAt: null, error: problem.code, httpStatus: problem.httpStatus,
           }
           continue
         }
@@ -155,7 +165,7 @@ export class SafeBrowsingEngine {
           threats,
           checkedAt: Math.min(...resolved.map(item => item.fetchedAt)),
           expiresAt: Math.min(...resolved.map(item => item.expiresAt)),
-          error: null,
+          error: null, httpStatus: null,
         }
       }
       this.publish()
@@ -165,7 +175,9 @@ export class SafeBrowsingEngine {
     for (const [index, batch] of batches.entries()) {
       if (this.generation !== generation) return this.snapshot()
       if (index >= requestLimit) {
-        for (const prefix of batches.slice(index).flat()) failures.set(prefix, 'REQUEST_LIMIT')
+        for (const prefix of batches.slice(index).flat()) {
+          failures.set(prefix, { code: 'REQUEST_LIMIT', httpStatus: null })
+        }
         break
       }
       const delay = Math.max(0, this.lastDispatchAt + dispatchIntervalMs - Date.now())
@@ -194,10 +206,13 @@ export class SafeBrowsingEngine {
         }
       } catch (error) {
         if (this.generation !== generation) return this.snapshot()
-        const code = error instanceof SafeBrowsingError ? error.code : 'NETWORK'
-        for (const prefix of batch) failures.set(prefix, code)
+        const failure: ScanFailure = error instanceof SafeBrowsingError
+          ? { code: error.code, httpStatus: error.httpStatus }
+          : { code: 'NETWORK', httpStatus: null }
+        for (const prefix of batch) failures.set(prefix, failure)
+        const { code } = failure
         if (code === 'RATE_LIMITED') {
-          for (const prefix of batches.slice(index + 1).flat()) failures.set(prefix, code)
+          for (const prefix of batches.slice(index + 1).flat()) failures.set(prefix, failure)
           resolveResults()
           break
         }
