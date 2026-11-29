@@ -15,6 +15,7 @@ HTTP referrer 제한과 API 제한은 노출된 키의 오용 범위를 줄이�
 3. **APIs & Services → Credentials → Create credentials → API key**에서 시연 전용 키를 만든다.
 4. 키의 **API restrictions**를 `Restrict key`로 바꾸고 `Safe Browsing API`만 허용한다.
 5. **Application restrictions**를 `Websites`로 바꾸고 실제 Pages 주소만 등록한다. 예를 들어 프로젝트 페이지라면 `https://OWNER.github.io/REPOSITORY/*`, 사용자 페이지라면 `https://OWNER.github.io/*`를 사용한다. 최종 주소와 custom domain 유무를 확인해 정확한 HTTPS 패턴만 등록한다.
+   - 브라우저가 origin-only referrer를 보내는 경우도 있으므로 `https://OWNER.github.io`와 `https://OWNER.github.io/*`를 필요한 최소 범위에서 함께 등록한다. 저장 후 실제 Pages 원점에서 403 여부를 확인한다.
 6. Quotas/Monitoring에서 호출량과 403·429 증가를 관찰한다. 수업 시연에 필요한 최소 할당량을 유지하고 이상 사용 경보를 구성한다.
 
 웹사이트 제한을 저장한 직후 전파에 시간이 걸릴 수 있다. 실제 배포 원점에서 제한된 키가 작동하는지 확인하기 전에는 연동을 PASS로 보고하지 않는다.
@@ -44,8 +45,8 @@ Secret이 없으면 값은 빈 문자열이다. 기본 브랜치 배포 빌드�
 3. deploy job이 제공하는 실제 HTTPS URL을 연다. URL을 추측하지 않는다.
 4. 공개 합성 방문기록을 업로드하고 개인정보 점검 → Google 사이트 위험 점검으로 이동한다.
 5. “시연용 배포 키 사용 가능”과 개인 키 입력 필드가 없음을 확인한다.
-6. 동의 전 `safebrowsing.googleapis.com` 요청이 0건인지 확인한다. 동의 후 검사를 시작해 요청이 `v5/hashes:search`로 가며 키가 query string에 없고 4바이트 해시 접두사만 포함되는지 확인한다.
-7. HTTP 200 응답, 전체 해시 대조 결과, 캐시·만료와 재검사를 확인한다. 403은 키/API/referrer 제한 문제, 429는 할당량 문제로 기록하며 위협 미발견으로 간주하지 않는다.
+6. 동의 전 `safebrowsing.googleapis.com` 요청이 0건인지 확인한다. 동의 후 검사를 시작해 요청이 `v5/hashes:search`로 가며 키가 query string에 없고 4바이트 해시 접두사만 포함되는지 확인한다. `alt=json` 또는 `$alt=json`을 추가하지 않는다.
+7. 정상 응답은 HTTP 200과 `Content-Type: application/x-protobuf`인지 확인하고 전체 해시 대조 결과, 캐시·만료와 재검사를 확인한다. 400은 우선 요청 형식, 401은 키 인증, 403은 API 활성화·API 제한·웹사이트 제한, 429는 할당량, 5xx는 Google 서비스 오류로 기록한다. 어떤 실패도 위협 미발견으로 간주하지 않는다.
 8. 실제 Response Headers에 CSP가 있다면 `connect-src`가 `https://safebrowsing.googleapis.com`을 허용하는지 확인한다. 일반 GitHub Pages workflow는 별도 CSP를 설치하지 않는다.
 
 정상 제한 키의 실제 200 응답을 확인하지 않았다면 Mock 테스트가 모두 통과해도 상태는 PARTIAL이다.

@@ -104,6 +104,47 @@ describe('session Safe Browsing scans', () => {
     })
   })
 
+  it('keeps successful batches and failed batches distinct in aggregate counts', async () => {
+    const targets = Array.from({ length: 62 }, (_, index) => ({
+      id: `partial-${index}`, url: `https://partial-${index}.example.org/path/${index}`,
+    }))
+    const transport = vi.fn(async () => transport.mock.calls.length === 1
+      ? Response.json({ cacheDuration: '60s', fullHashes: [] })
+      : new Response(null, { status: 500 }))
+    vi.stubGlobal('fetch', transport)
+
+    const snapshot = await new SafeBrowsingEngine().scan(targets, options)
+
+    expect(snapshot.completed).toBeGreaterThan(0)
+    expect(snapshot.failed).toBeGreaterThan(0)
+    expect(snapshot.completed + snapshot.failed).toBe(62)
+    expect(snapshot.unchecked).toBe(0)
+    expect(snapshot.failureCounts.SERVER_ERROR).toBe(snapshot.failed)
+    expect(snapshot.results.find(result => result.status === 'CHECK_FAILED')).toMatchObject({
+      error: 'SERVER_ERROR', httpStatus: 500, checkedAt: null,
+    })
+  })
+
+  it('reproduces 62 total failures without counting any URL as checked or safe', async () => {
+    const targets = Array.from({ length: 62 }, (_, index) => ({
+      id: `failed-${index}`, url: `https://failed-${index}.example.org/path/${index}`,
+    }))
+    const transport = vi.fn(async () => new Response(null, { status: 400 }))
+    vi.stubGlobal('fetch', transport)
+
+    const snapshot = await new SafeBrowsingEngine().scan(targets, options)
+
+    expect(snapshot.total).toBe(62)
+    expect(snapshot.completed).toBe(0)
+    expect(snapshot.failed).toBe(62)
+    expect(snapshot.unchecked).toBe(0)
+    expect(snapshot.failureCounts).toEqual({ BAD_REQUEST: 62 })
+    expect(snapshot.requests).toBeGreaterThan(1)
+    expect(snapshot.results).toHaveLength(62)
+    expect(snapshot.results.every(result => result.status === 'CHECK_FAILED'
+      && result.error === 'BAD_REQUEST' && result.httpStatus === 400)).toBe(true)
+  })
+
   it('stops after 429 and retains completed work when an in-flight scan is cancelled', async () => {
     const targets = Array.from({ length: 205 }, (_, index) => ({
       id: `id-${index}`, url: `https://host${index}.example.org/`,
