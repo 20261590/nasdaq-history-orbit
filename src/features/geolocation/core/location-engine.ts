@@ -28,7 +28,7 @@ export class LocationEngine {
   private active = 0
   private readonly waiting: (() => void)[] = []
 
-  constructor(concurrency = 4) {
+  constructor(concurrency = 16) {
     this.concurrency = z.number().int().min(1).max(16).parse(concurrency)
   }
 
@@ -112,10 +112,10 @@ export class LocationEngine {
       }))
       addresses = [...new Set(responses.flat())]
     }
+    
     const locations: GeoLocation[] = []
-    for (const ip of addresses) {
-      if (signal.aborted) break
-      const result = await this.locateIp(ip, signal)
+    const results = await Promise.all(addresses.map((ip) => this.locateIp(ip, signal)))
+    for (const result of results) {
       if (result === undefined) continue
       switch (result.kind) {
         case 'located': locations.push(result.location); break
