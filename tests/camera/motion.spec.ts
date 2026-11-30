@@ -34,19 +34,19 @@ test('same site repetition is disclosed and grouped without redundant camera fli
   const idle = sequence.find(frame => frame.phase === 'IDLE')
   if (!idle) throw new TypeError('Grouped final observation did not complete')
   expect(idle.rafTime - first(dwell).rafTime).toBeGreaterThanOrEqual(1999.99)
-  await expect(page.getByText(/연속 방문 3건 묶음/)).toBeVisible()
+  await expect(page.getByText('연속 3회', { exact: true })).toBeVisible()
   await expect(page.getByTestId('total-visits')).toHaveText('3회')
   await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '1')
   await saveTrace(page, 'same-site', frames)
 })
 
-test('fast playback preserves all eight arrivals and every real-time dwell', async ({ page }) => {
+test('fast playback preserves all eight arrivals and speed-adjusted observation', async ({ page }) => {
   const route: readonly Stop[] = ['seoul', 'busan', 'tokyo', 'seoul', 'america', 'seoul', 'busan', 'tokyo']
   await openJourney(page, route, 4)
   await start(page)
   const frames = await ended(page, 7)
   verifyJourney(frames, route, 4)
-  expect(last(frames).rafTime - first(frames).rafTime).toBeGreaterThan(16000)
+  expect(last(frames).rafTime - first(frames).rafTime).toBeGreaterThan(6000)
   await saveTrace(page, 'fast-eight-destinations', frames)
 })
 

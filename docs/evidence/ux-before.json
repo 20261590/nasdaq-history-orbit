@@ -1,0 +1,22 @@
+[
+  {
+    "label": "desktop",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "documentHeight": 5026,
+    "globeHeight": 530,
+    "visibleParagraphs": 4
+  },
+  {
+    "label": "mobile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "documentHeight": 8760,
+    "globeHeight": 390,
+    "visibleParagraphs": 3
+  }
+]

@@ -40,7 +40,7 @@ export function useHistoryOrbit() {
   const globeAvailable = ref(true)
   const group = shallowRef<PlaybackGroup>()
   const playbackLocation = shallowRef<GeoLocation>()
-  const speed = ref(1)
+  const speed = ref(2)
   const allTrails = ref(false)
   const rotate = ref(false)
   const ready = ref(false)
@@ -119,7 +119,7 @@ export function useHistoryOrbit() {
     playbackLocation.value = location
     cameraCommand.value = {
       key: cameraCommand.value.key + 1, kind: 'sequence', explicit,
-      ...(location ? { target: { lat: location.latitude, lng: location.longitude, distance: 0.18 } } : {}),
+      ...(location ? { target: { lat: location.latitude, lng: location.longitude, distance: 0.4 } } : {}),
     }
   }
   function cancelPlayback() {
@@ -150,7 +150,7 @@ export function useHistoryOrbit() {
     const location = hosts.value.find(host => host.hostname === current.value?.hostname)?.locations[0]
     cameraCommand.value = {
       key: cameraCommand.value.key + 1, kind: 'seek', explicit: true,
-      ...(location ? { target: { lat: location.latitude, lng: location.longitude, distance: 0.18 } } : {}),
+      ...(location ? { target: { lat: location.latitude, lng: location.longitude, distance: 0.4 } } : {}),
     }
   }
   function selectSite(domain: string) {

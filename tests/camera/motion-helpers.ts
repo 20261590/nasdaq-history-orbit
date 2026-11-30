@@ -92,12 +92,12 @@ export function verifyJourney(frames: readonly CameraFrame[], route: readonly St
       expect(direction.angleTo(position(frame).negate())).toBeLessThan(0.000001)
     }
     const following = changes[index + 1] ?? terminal
-    expect(following.rafTime - arrival.rafTime).toBeGreaterThanOrEqual((arrival.dwellDuration ?? 2000) - 0.01)
+    expect(following.rafTime - arrival.rafTime).toBeGreaterThanOrEqual((arrival.dwellDuration ?? 2000) / speed - 0.01)
     expect(arrival.dwellDuration).toBeGreaterThanOrEqual(2000)
     // No new cursor while this command is flying or dwelling; each leg is one contiguous run.
     expect(leg.every(frame => frame.command === arrival.command)).toBe(true)
     expect(maximumRate(leg)).toBeLessThan(0.5 * speed)
-    expect(last(leg).radius).toBeCloseTo(118, 1)
+    expect(last(leg).radius).toBeCloseTo(140, 1)
     const duration = arrival.duration
     if (duration === null) throw new TypeError('Flight duration missing')
     if (duration > 0) {

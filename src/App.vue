@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, ref, watch } from 'vue'
 import { HistoryUploadPanel } from './features/history'
 import { GeolocationPanel } from './features/geolocation'
 import { SharePanel } from './features/share'
 import { useHistoryOrbit } from './app/composables/useHistoryOrbit'
+import type { DayRange } from './features/analytics'
+
+type Workspace = 'explore' | 'analytics' | 'security'
+type ExplorePanel = 'sites' | 'filters' | 'info'
+type AnalyticsView = 'overview' | 'patterns' | 'comparison'
 
 const OrbitGlobe = defineAsyncComponent(() => import('./features/globe').then(module => module.OrbitGlobe))
 const ActivityChart = defineAsyncComponent(() => import('./features/analytics').then(module => module.ActivityChart))
@@ -20,16 +25,48 @@ const {
   siteFilter, source, speed, startDate, stateLabels, statistics, timeline, timeText, togglePlay,
   viewAnalytics, viewComparisonPeriod, weekdays, cancelLookup, seekCamera, selectSite,
 } = useHistoryOrbit()
+
+const workspace = ref<Workspace>('explore')
+const explorePanel = ref<ExplorePanel>('sites')
+const sideOpen = ref(false)
+const analyticsView = ref<AnalyticsView>('overview')
+const geoDialog = ref<HTMLDialogElement>()
+
+function changeWorkspace(next: Workspace) {
+  if (next !== 'explore' && playing.value) playing.value = false
+  workspace.value = next
+}
+function openPanel(panel: ExplorePanel) {
+  explorePanel.value = panel
+  sideOpen.value = true
+}
+function selectExploreSite(domain: string) {
+  selectSite(domain)
+  openPanel('sites')
+}
+function startLookup(retryFailed: boolean) {
+  void lookup(retryFailed)
+}
+function showComparisonPeriod(period: DayRange) {
+  viewComparisonPeriod(period)
+  changeWorkspace('explore')
+}
+watch(active, value => { if (!value) { workspace.value = 'explore'; sideOpen.value = false } })
 </script>
 
 <template>
   <a class="skip-link" href="#main">본문으로 이동</a>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'has-workspace': active }">
     <header class="header">
       <a class="brand" href="./" aria-label="History Orbit 처음으로"><span class="orbit-logo" aria-hidden="true">◎</span> History <strong>Orbit</strong></a>
+      <nav v-if="active" class="workspace-nav" aria-label="주요 화면">
+        <button :aria-current="workspace === 'explore' ? 'page' : undefined" @click="changeWorkspace('explore')">탐색</button>
+        <button :aria-current="workspace === 'analytics' ? 'page' : undefined" @click="changeWorkspace('analytics')">분석</button>
+        <button :aria-current="workspace === 'security' ? 'page' : undefined" @click="changeWorkspace('security')">보안</button>
+      </nav>
       <div class="header-actions">
-        <span class="local-label">브라우저 안에서만 분석</span>
-        <button :aria-label="light ? '어두운 테마' : '밝은 테마'" @click="light = !light">{{ light ? 'Dark' : 'Light' }}</button>
+        <span v-if="!active" class="local-label">브라우저 안에서만 분석</span>
+        <button :aria-label="light ? '어두운 테마' : '밝은 테마'" @click="light = !light">{{ light ? '다크' : '라이트' }}</button>
         <button v-if="active" @click="reset">새 분석</button>
         <button v-if="active" class="primary" @click="openShare">결과 공유</button>
       </div>
@@ -38,89 +75,87 @@ const {
     <main id="main">
       <div v-if="error" class="notice error" role="alert"><span>{{ error }}</span><button @click="dismissError">닫기</button></div>
       <HistoryUploadPanel v-if="!active" :reading="reading" :file-progress="fileProgress" :earth-preview="earthPreview" @file="readFile" @demo="load(createDemoHistory(), true)" />
+
       <template v-else>
-        <div class="analysis-heading">
-          <div><h1>나의 웹 궤도</h1><p class="muted small">{{ fileName }} <span v-if="parseInfo">· 제외 {{ parseInfo.rejected }}건 · 중복 {{ parseInfo.duplicates }}건</span></p></div>
-          <div class="source-tag" :class="{ mock: source === 'mock' }">{{ source === 'mock' ? 'MOCK · 예시 위치' : '현재 DNS · GeoIP 추정' }}</div>
-        </div>
-        <p v-if="parseInfo" class="small muted" data-testid="import-summary">원본 유효 {{ number(parseInfo.visits.length) }}건 · 제외 {{ number(parseInfo.rejected) }}건 · 중복 {{ number(parseInfo.duplicates) }}건 · 분석 제외 {{ analysisExcluded.size }}건 · 현재 필터 {{ number(filtered.length) }}건</p>
-        <p class="small muted">로컬 URL 검사 {{ securityReport.totals.inspected }}건 · 잠재 항목 {{ securityReport.totals.flagged }}건. <a href="#analysis-workbench">분석·개인정보 점검으로 이동</a></p>
-        <div v-if="parseInfo?.rejected" class="notice warning" role="status">제외된 기록이 있습니다. 시각을 배치할 수 없는 기록이나 처리 상한을 넘어 확인하지 못한 기록이 있으면 잘못된 이동을 피하기 위해 전체 아크 연결을 생략합니다. 유효한 방문 통계와 위치는 유지합니다.</div>
-        <GeolocationPanel v-model:provider="provider" v-model:consent="consent" :querying="querying" :progress="progress" :canceled="canceled" @lookup="lookup" @cancel="cancelLookup" />
-        <div class="filter-bar">
-          <span class="small muted">{{ dateText(statistics.total ? statistics.start : undefined) }} — {{ dateText(statistics.total ? statistics.end : undefined) }} · UTC</span>
-          <div class="filters">
-            <label>시작일<input v-model="startDate" aria-label="시작일" type="date"></label>
-            <label>종료일<input v-model="endDate" aria-label="종료일" type="date" :min="startDate"></label>
-            <label>국가<select v-model="country" aria-label="국가 필터"><option value="">전체 국가</option><option v-for="item in baseStats.countries" :key="item.label" :value="item.label">{{ item.label }}</option></select></label>
-            <label>사이트<input v-model="siteFilter" aria-label="사이트 필터" placeholder="등록 도메인 전체" maxlength="253"></label>
-            <button @click="startDate = ''; endDate = ''; country = ''; siteFilter = ''">필터 초기화</button>
-          </div>
-        </div>
-        <dl class="metrics" aria-label="방문 통계">
-          <div><dt>방문 이벤트</dt><dd data-testid="total-visits">{{ number(statistics.total) }}<small>회</small></dd></div>
-          <div><dt>고유 사이트</dt><dd data-testid="unique-sites">{{ number(statistics.uniqueSites) }}<small>개</small></dd></div>
-          <div><dt>위치 확인 사이트</dt><dd>{{ number(statistics.locatedSites) }}<small>개</small></dd></div>
-          <div><dt>사이트 위치 확인률</dt><dd>{{ (statistics.locationRate * 100).toFixed(0) }}<small>%</small></dd></div>
-        </dl>
-        <div class="workspace">
-          <section class="globe-panel" aria-label="방문 궤적">
-            <div class="globe-toolbar"><span class="small">{{ ready ? '3D 지구본' : '3D 화면 준비 중' }} · 마커 {{ markers.length }}개</span><div class="camera-buttons"><button @click="followCamera = false; focus(25, 110, 2.1)">전체 지구</button><button @click="followCamera = false; focus(36.2, 127.5, 0.42)">대한민국 확대</button><button @click="followCamera = false; rotate = !rotate">{{ rotate ? '회전 멈춤' : '자동 회전' }}</button></div></div>
-            <OrbitGlobe :markers="markers" :arcs="arcs" :command="cameraCommand" :playing="playing" :speed="speed" :rotate="rotate" @status="motionStatus" @completed="completed" @interact="manualCamera" @select="selectSite" @ready="ready = true; globeAvailable = true" @unsupported="ready = true; globeAvailable = false" />
-            <div v-if="!markers.length" class="globe-hint">위치가 확인되면 마커와 궤적이 표시됩니다.</div>
-            <div class="globe-legend"><span><i class="dot" /> 추정 위치</span><span><i class="dot amber" /> 선택 사이트</span><span>동일 좌표의 사이트는 마커로 집계</span></div>
-            <div class="current-visit">
-              <span class="small muted">현재 방문</span><strong data-testid="current-domain">{{ current?.domain ?? '선택 기간의 기록 없음' }}</strong>
-              <time v-if="current">{{ timeText(current.timestamp) }} UTC</time>
-              <span v-if="currentGeoDisplay" class="small" :title="currentGeoDisplay.detail">추정 서버 위치: {{ currentGeoDisplay.label }} · 국가 {{ currentGeo?.country }}<span v-if="currentGeo?.region"> · 공급자 지역 {{ currentGeo.region }} (미검증)</span></span>
-              <span v-if="group && group.count > 1" class="small muted">같은 사이트의 연속 방문 {{ number(group.count) }}건 묶음 · {{ timeText(group.startTime) }} — {{ timeText(group.representative.timestamp) }} UTC</span>
-              <span v-if="current && !currentGeo" class="small warning">위치 미확인 · 이 구간은 연결하지 않습니다</span>
+        <section v-show="workspace === 'explore'" class="workspace-view explore-view" aria-labelledby="explore-title">
+          <header class="workspace-heading">
+            <div><h1 id="explore-title">나의 웹 궤도</h1><p class="muted small">{{ fileName }} · {{ number(statistics.total) }}회 · {{ number(statistics.uniqueSites) }}개 사이트</p></div>
+            <div class="workspace-actions">
+              <span class="source-tag" :class="{ mock: source === 'mock' }">{{ source === 'mock' ? '예시 위치' : progress.completed ? '추정 서버 위치' : '위치 미조회' }}</span>
+              <button @click="geoDialog?.showModal()">{{ progress.completed || hosts.length ? '위치 설정' : '위치 표시' }}</button>
+              <button :aria-expanded="sideOpen && explorePanel === 'filters'" @click="openPanel('filters')">필터</button>
+              <button :aria-expanded="sideOpen && explorePanel === 'sites'" @click="openPanel('sites')">사이트</button>
+              <button aria-label="지구본 정보" :aria-expanded="sideOpen && explorePanel === 'info'" @click="openPanel('info')">정보</button>
             </div>
-            <div class="timeline">
-              <div class="motion-status" :data-motion-state="motion?.state ?? 'IDLE'" :data-motion-kind="motion?.kind" :data-motion-progress="motion?.progress" :data-path-progress="motion?.pathProgress" :data-flight-elapsed="motion?.flightElapsed" :data-flight-duration="motion?.flightDuration" :data-dwell-elapsed="motion?.dwellElapsed" :data-dwell-duration="motion?.dwellDuration" :data-motion-command="motion?.key" :data-motion-located="motion?.located">
-                <span class="small"><span v-if="motion?.kind === 'seek'">탐색 이동 · </span><span v-if="motion?.kind === 'view'">화면 이동 · </span>{{ motion?.state === 'DWELLING' && !motion.located ? '위치 미확인 기록 관찰' : stateLabels[motion?.state ?? 'IDLE'] }}<span v-if="motion?.kind === 'sequence' && motion.state !== 'MANUAL'"> · 시각적 이동 {{ motion.distanceKm.toFixed(0) }} km · 비행 {{ (motion.flightDuration / 1000).toFixed(1) }}초 · 관찰 {{ (motion.dwellDuration / 1000).toFixed(1) }}초</span></span>
-                <progress aria-label="카메라 모션 진행률" max="1" :value="motion?.activeState === 'DWELLING' ? motion.dwellElapsed / motion.dwellDuration : motion?.progress ?? 0" />
+          </header>
+          <p v-if="parseInfo?.rejected" class="compact-warning" role="status">시각을 배치할 수 없는 기록이나 처리 상한을 넘어 확인하지 못한 기록은 잘못된 이동을 피하도록 궤적에서 제외했습니다. 유효 통계는 유지됩니다.</p>
+
+          <div class="explore-stage">
+            <section class="globe-panel" aria-label="방문 궤적">
+              <div class="globe-toolbar"><span>{{ ready ? '지구본' : '3D 화면 준비 중' }} · 마커 {{ markers.length }}</span><div class="camera-buttons"><button @click="followCamera = false; focus(25, 110, 2.1)">전체 지구</button><button @click="followCamera = false; focus(36.2, 127.5, 0.55)">대한민국</button><button @click="followCamera = false; rotate = !rotate">{{ rotate ? '회전 중지' : '자동 회전' }}</button></div></div>
+              <div class="globe-viewport">
+                <OrbitGlobe :markers="markers" :arcs="arcs" :command="cameraCommand" :playing="playing" :speed="speed" :rotate="rotate" @status="motionStatus" @completed="completed" @interact="manualCamera" @select="selectExploreSite" @ready="ready = true; globeAvailable = true" @unsupported="ready = true; globeAvailable = false" />
+                <div v-if="!markers.length" class="globe-hint">위치 표시를 선택하면 추정 위치가 나타납니다.</div>
+                <div class="current-visit">
+                <span class="current-label">현재 방문</span><strong data-testid="current-domain">{{ current?.domain ?? '선택 기간의 기록 없음' }}</strong>
+                <time v-if="current">{{ timeText(current.timestamp) }} UTC</time>
+                <button v-if="currentGeoDisplay" class="location-summary" :title="currentGeoDisplay.detail" @click="openPanel('info')">{{ currentGeoDisplay.label }}<span v-if="currentGeo?.country"> · {{ currentGeo.country }}</span></button>
+                <span v-else-if="current" class="small warning">위치 미확인</span>
+                <span v-if="group && group.count > 1" class="small muted">연속 {{ number(group.count) }}회</span>
+                </div>
               </div>
-              <div class="playback-row"><button class="primary play-button" :disabled="!timeline.length || !ready || !globeAvailable" :aria-label="playing ? '일시정지' : '재생'" @click="togglePlay">{{ playing ? 'Ⅱ 일시정지' : '▶ 재생' }}</button><label>속도<select v-model.number="speed" aria-label="재생 속도"><option :value="0.5">0.5×</option><option :value="1">1×</option><option :value="2">2×</option><option :value="4">4×</option></select></label><label class="check"><input v-model="allTrails" type="checkbox"> 전체 궤적</label><span class="small muted">{{ timeline.length ? cursor + 1 : 0 }} / {{ timeline.length }}</span></div>
-              <input v-model.number="cursor" aria-label="방문 타임라인" type="range" min="0" :max="Math.max(0, timeline.length - 1)" :disabled="!timeline.length" @input="seekCamera">
-              <div class="timeline-ends"><span>{{ dateText(filtered[0]?.timestamp) }}</span><span>{{ dateText(filtered[filtered.length - 1]?.timestamp) }}</span></div>
-              <div class="time-jump"><label>시점 이동 (UTC)<input v-model="jumpTime" aria-label="이동 시점" type="datetime-local"></label><button :disabled="!jumpTime" @click="jump">이동</button></div>
-              <p class="small muted"><span v-if="!followCamera">자동 카메라 추적이 중지되었습니다. 재생하거나 시점을 이동하면 다시 추적합니다. </span>도착 후 최소 2초 관찰한 뒤 다음 위치로 이동합니다. 속도 배율은 비행에만 적용하며 원본 방문 시각은 바뀌지 않습니다. 통계는 전체 유효 기록 기준입니다. 재생은 최대 800건을 샘플링하고, 증명된 같은 사이트의 연속 구간만 묶습니다. 전체 궤적은 최대 400개 연결이며 샘플 사이와 위치 미확인 구간은 연결하지 않습니다.</p>
-            </div>
-          </section>
-          <aside class="insights" aria-label="사이트 분석">
-            <section class="ranking">
-              <div class="section-title"><h2>주요 사이트</h2><span class="small muted">TOP 10</span></div>
-              <p class="small muted">체류시간이 아닌 방문 횟수 기준</p>
-              <ol>
-                <li v-for="(site, index) in statistics.sites.slice(0, 10)" :key="site.domain">
-                  <button class="rank-button" :class="{ selected: selected === site.domain }" :aria-pressed="selected === site.domain" @click="selectSite(site.domain)">
-                    <span class="rank-number">{{ String(index + 1).padStart(2, '0') }}</span><span class="rank-content"><span class="rank-title">{{ site.domain }}</span><span class="rank-track"><span :style="{ width: `${site.share * 100}%` }" /></span></span><span class="rank-count">{{ number(site.count) }}<small>{{ (site.share * 100).toFixed(1) }}%</small></span>
-                  </button>
-                </li>
-              </ol>
-              <p v-if="!statistics.sites.length" class="muted">선택한 기간에 방문한 사이트가 없습니다.</p>
+              <div class="timeline">
+                <div class="motion-status" :data-motion-state="motion?.state ?? 'IDLE'" :data-motion-kind="motion?.kind" :data-motion-progress="motion?.progress" :data-path-progress="motion?.pathProgress" :data-flight-elapsed="motion?.flightElapsed" :data-flight-duration="motion?.flightDuration" :data-dwell-elapsed="motion?.dwellElapsed" :data-dwell-duration="motion?.dwellDuration" :data-motion-command="motion?.key" :data-motion-located="motion?.located">
+                  <span class="small">{{ stateLabels[motion?.state ?? 'IDLE'] }}<template v-if="motion?.kind === 'sequence' && motion.state !== 'MANUAL'"> · {{ motion.distanceKm.toFixed(0) }} km</template></span>
+                  <progress aria-label="카메라 모션 진행률" max="1" :value="motion?.activeState === 'DWELLING' ? motion.dwellElapsed / motion.dwellDuration : motion?.progress ?? 0" />
+                </div>
+                <div class="playback-row"><button class="primary play-button" :disabled="!timeline.length || !ready || !globeAvailable" :aria-label="playing ? '일시정지' : '재생'" @click="togglePlay">{{ playing ? 'Ⅱ 일시정지' : '▶ 재생' }}</button><label>속도<select v-model.number="speed" aria-label="재생 속도"><option :value="0.5">0.5×</option><option :value="1">1×</option><option :value="2">2×</option><option :value="4">4×</option></select></label><label class="check"><input v-model="allTrails" type="checkbox"> 전체 궤적</label><span class="playback-count">{{ timeline.length ? cursor + 1 : 0 }} / {{ timeline.length }}</span></div>
+                <input v-model.number="cursor" aria-label="방문 타임라인" type="range" min="0" :max="Math.max(0, timeline.length - 1)" :disabled="!timeline.length" @input="seekCamera">
+                <div class="timeline-ends"><span>{{ dateText(filtered[0]?.timestamp) }}</span><span>{{ dateText(filtered[filtered.length - 1]?.timestamp) }}</span></div>
+                <details class="playback-more"><summary>시점 이동과 재생 정보</summary><div class="time-jump"><label>시점 이동 (UTC)<input v-model="jumpTime" aria-label="이동 시점" type="datetime-local"></label><button :disabled="!jumpTime" @click="jump">이동</button></div><p class="small muted">재생 속도는 이동과 관찰에 모두 적용됩니다. 원본 방문 순서와 시각은 바뀌지 않습니다.</p></details>
+                <p v-if="!followCamera" class="small muted">수동 카메라 · 재생 또는 시점 이동 시 추적 재개</p>
+              </div>
             </section>
-            <section v-if="selectedSite" class="site-detail" aria-live="polite">
-              <h3>{{ selectedSite.domain }}</h3><p>{{ selectedSite.count }}회 방문 · {{ selectedSite.hostnames.length }} hostname</p>
-              <p v-if="selectedHosts.every(host => !host.locations.length)" class="warning">위치 미확인. 방문 순위에는 포함됩니다.</p>
-              <ul class="location-list"><li v-for="host in selectedHosts" :key="host.hostname"><strong>{{ host.hostname }}</strong><span v-for="(loc, index) in host.locations" :key="index" :data-location-precision="loc.display.precision">{{ loc.display.label }} · {{ loc.latitude.toFixed(2) }}, {{ loc.longitude.toFixed(2) }}<small>{{ loc.display.detail }}</small><small>{{ loc.organization || '조직 미제공' }} {{ loc.asn ? '(AS' + loc.asn + ')' : '' }} · 행정구역·물리 서버 위치 미검증</small></span><small v-if="host.locations.length > 1">분산 위치 {{ host.locations.length }}개 · 대표 위치는 정렬된 첫 유효 공용 IP 결과</small><small v-if="host.error">{{ host.error }}</small></li></ul>
-              <details><summary>방문 시각 {{ selectedVisits.length }}건</summary><ul class="visit-times"><li v-for="visit in selectedVisits.slice(0, 50)" :key="visit.id + visit.order">{{ timeText(visit.timestamp) }} UTC</li></ul><p v-if="selectedVisits.length > 50" class="small">최근 표시 상한 50건 · 통계는 전체 건수</p></details>
-            </section>
-            <section class="country-section"><h3>국가별 사이트</h3><p class="small muted">사이트가 여러 국가에 있으면 각각 포함됩니다.</p><ul class="distribution"><li v-for="item in baseStats.countries" :key="item.label"><button @click="country = country === item.label ? '' : item.label">{{ item.label }}<strong>{{ item.count }}개</strong></button></li></ul><p v-if="!baseStats.countries.length" class="small muted">확인된 위치가 없습니다.</p></section>
-          </aside>
-        </div>
-        <section class="activity-section" aria-label="활동 패턴">
-          <div><h2>요일별 방문</h2><p class="small muted">UTC 기준 · 전체 방문 이벤트</p><ActivityChart :labels="weekdays" :values="statistics.weekdays" label="요일별 방문 횟수" /></div>
-          <div><h2>시간대별 방문</h2><p class="small muted">UTC 기준 · 체류시간 추정 없음</p><ActivityChart :labels="hours" :values="statistics.hours" label="시간대별 방문 횟수" /></div>
-          <div class="korea-section"><h2>한국 지역</h2><p class="small muted">공급자 지역명 기준 집계입니다. 실제 행정구역 위치는 미검증입니다.</p><ul class="distribution"><li v-for="item in statistics.koreanRegions" :key="item.label"><span>{{ item.label }} (공급자 추정)</span><strong>{{ item.count }}개 사이트</strong></li></ul><p v-if="!statistics.koreanRegions.length" class="small muted">지역을 확인할 수 있는 한국 위치가 없습니다.</p><p class="small muted">좌표로 구를 확정하지 않습니다. 반경 미제공·25 km 초과 시 사이트 상세는 국가까지만 표시합니다. 25 km는 표시 정책이며 경계 검증이 아닙니다.</p></div>
+
+            <aside v-show="sideOpen" class="explore-drawer" aria-label="탐색 상세">
+              <div class="drawer-heading"><h2>{{ explorePanel === 'sites' ? '사이트' : explorePanel === 'filters' ? '필터' : '지구본 정보' }}</h2><button aria-label="탐색 상세 닫기" @click="sideOpen = false">닫기</button></div>
+              <div v-show="explorePanel === 'filters'" class="drawer-content">
+                <p class="small muted">{{ dateText(statistics.total ? statistics.start : undefined) }} — {{ dateText(statistics.total ? statistics.end : undefined) }} UTC</p>
+                <div class="drawer-filters"><label>시작일<input v-model="startDate" aria-label="시작일" type="date"></label><label>종료일<input v-model="endDate" aria-label="종료일" type="date" :min="startDate"></label><label>국가<select v-model="country" aria-label="국가 필터"><option value="">전체 국가</option><option v-for="item in baseStats.countries" :key="item.label" :value="item.label">{{ item.label }}</option></select></label><label>사이트<input v-model="siteFilter" aria-label="사이트 필터" placeholder="등록 도메인" maxlength="253"></label><button @click="startDate = ''; endDate = ''; country = ''; siteFilter = ''">필터 초기화</button></div>
+              </div>
+              <div v-show="explorePanel === 'sites'" class="drawer-content">
+                <ol class="ranking-list"><li v-for="(site, index) in statistics.sites.slice(0, 10)" :key="site.domain"><button class="rank-button" :class="{ selected: selected === site.domain }" :aria-pressed="selected === site.domain" @click="selectSite(site.domain)"><span class="rank-number">{{ String(index + 1).padStart(2, '0') }}</span><span class="rank-content"><span class="rank-title">{{ site.domain }}</span><span class="rank-track"><span :style="{ width: `${site.share * 100}%` }" /></span></span><span class="rank-count">{{ number(site.count) }}<small>{{ (site.share * 100).toFixed(1) }}%</small></span></button></li></ol>
+                <section v-if="selectedSite" class="site-detail" aria-live="polite"><h3>{{ selectedSite.domain }}</h3><p>{{ selectedSite.count }}회 · {{ selectedSite.hostnames.length }} hostname</p><ul class="location-list"><li v-for="host in selectedHosts" :key="host.hostname"><strong>{{ host.hostname }}</strong><span v-for="(loc, index) in host.locations" :key="index" :data-location-precision="loc.display.precision">{{ loc.display.label }}<small>{{ loc.display.detail }}</small><small v-if="loc.organization">{{ loc.organization }}</small></span><small v-if="host.error">{{ host.error }}</small></li></ul><details><summary>방문 시각 {{ selectedVisits.length }}건</summary><ul class="visit-times"><li v-for="visit in selectedVisits.slice(0, 50)" :key="visit.id + visit.order">{{ timeText(visit.timestamp) }} UTC</li></ul></details></section>
+              </div>
+              <div v-show="explorePanel === 'info'" class="drawer-content detail-copy"><p>표시 위치는 방문 당시 서버가 아닌 현재 DNS와 GeoIP의 추정입니다.</p><p>Google DNS에는 hostname, GeoJS에는 조회한 공용 IP가 전송됩니다. CDN·클라우드·Anycast 때문에 여러 위치가 반환될 수 있습니다.</p><p>궤적은 방문 순서의 시각적 연결이며 실제 패킷 경로가 아닙니다. 동일 좌표의 사이트는 하나의 마커로 집계합니다.</p><p v-if="progress.completed">위치 조회 {{ progress.completed }}/{{ progress.total }} · 성공 {{ progress.resolved }} · 실패 {{ progress.failed }}</p><button @click="geoDialog?.showModal()">위치 동의 및 공급자 설정</button></div>
+            </aside>
+          </div>
         </section>
-        <AnalysisWorkbench :comparison-visits="comparisonAnalytics" :view-visits="viewAnalytics" :hosts="hosts" :security="securityReport" :reputation-visits="analysisVisits" :analysis-excluded-orders="[...analysisExcluded]" :share-excluded-orders="[...shareExcluded]" @configuration-change="integrationConfiguration = $event" @view-period="viewComparisonPeriod" @exclusion-change="excludeRecord" @share-request="openShare" />
-        <footer class="accuracy-note"><strong>지구본을 읽는 방법</strong><p>위치는 방문 당시 서버가 아닌 <b>현재 DNS와 GeoIP의 추정</b>입니다. CDN·클라우드·Anycast로 여러 위치가 반환될 수 있습니다. 첫 번째 유효 IP 위치를 재생 대표 위치로 사용하고, 모든 유효 IP별 위치를 마커와 상세 목록에 보존합니다. 궤적은 시간순 방문 간의 시각적 연결이며 실제 패킷 이동 경로가 아닙니다.</p></footer>
+
+        <section v-show="workspace === 'analytics'" class="workspace-view analytics-view" aria-labelledby="analytics-title">
+          <header class="workspace-heading"><div><h1 id="analytics-title">분석</h1><p class="muted">핵심 흐름부터 필요한 깊이까지.</p></div><div class="subnav" role="tablist" aria-label="분석 보기"><button role="tab" :aria-selected="analyticsView === 'overview'" @click="analyticsView = 'overview'">개요</button><button role="tab" :aria-selected="analyticsView === 'patterns'" @click="analyticsView = 'patterns'">패턴</button><button role="tab" :aria-selected="analyticsView === 'comparison'" @click="analyticsView = 'comparison'">기간 비교</button></div></header>
+          <div class="filter-bar"><span class="small muted">{{ dateText(statistics.total ? statistics.start : undefined) }} — {{ dateText(statistics.total ? statistics.end : undefined) }} · UTC</span><div class="filters"><label>시작일<input v-model="startDate" aria-label="시작일" type="date"></label><label>종료일<input v-model="endDate" aria-label="종료일" type="date" :min="startDate"></label><label>국가<select v-model="country" aria-label="국가 필터"><option value="">전체 국가</option><option v-for="item in baseStats.countries" :key="item.label" :value="item.label">{{ item.label }}</option></select></label><label>사이트<input v-model="siteFilter" aria-label="사이트 필터" placeholder="등록 도메인" maxlength="253"></label><button @click="startDate = ''; endDate = ''; country = ''; siteFilter = ''">초기화</button></div></div>
+          <dl class="metrics" aria-label="방문 통계"><div><dt>방문 이벤트</dt><dd data-testid="total-visits">{{ number(statistics.total) }}<small>회</small></dd></div><div><dt>고유 사이트</dt><dd data-testid="unique-sites">{{ number(statistics.uniqueSites) }}<small>개</small></dd></div><div><dt>위치 확인 사이트</dt><dd>{{ number(statistics.locatedSites) }}<small>개</small></dd></div><div><dt>위치 확인률</dt><dd>{{ (statistics.locationRate * 100).toFixed(0) }}<small>%</small></dd></div></dl>
+          <div v-show="analyticsView === 'overview'" class="analytics-overview"><section><h2>주요 사이트</h2><ol class="ranking-list"><li v-for="(site, index) in statistics.sites.slice(0, 8)" :key="site.domain"><button class="rank-button" @click="selectExploreSite(site.domain); changeWorkspace('explore')"><span class="rank-number">{{ String(index + 1).padStart(2, '0') }}</span><span class="rank-content"><span class="rank-title">{{ site.domain }}</span><span class="rank-track"><span :style="{ width: `${site.share * 100}%` }" /></span></span><span class="rank-count">{{ number(site.count) }}</span></button></li></ol></section><section><h2>국가 분포</h2><ul class="distribution"><li v-for="item in baseStats.countries" :key="item.label"><button @click="country = country === item.label ? '' : item.label">{{ item.label }}<strong>{{ item.count }}개</strong></button></li></ul><p v-if="!baseStats.countries.length" class="muted">확인된 위치가 없습니다.</p></section></div>
+          <div v-show="analyticsView === 'patterns'" class="activity-section"><div><h2>요일별 방문</h2><ActivityChart :labels="weekdays" :values="statistics.weekdays" label="요일별 방문 횟수" /></div><div><h2>시간대별 방문</h2><ActivityChart :labels="hours" :values="statistics.hours" label="시간대별 방문 횟수" /></div><div class="korea-section"><h2>한국 지역</h2><ul class="distribution"><li v-for="item in statistics.koreanRegions" :key="item.label"><span>{{ item.label }}</span><strong>{{ item.count }}개</strong></li></ul><p v-if="!statistics.koreanRegions.length" class="muted">확인된 지역이 없습니다.</p></div></div>
+          <AnalysisWorkbench v-show="analyticsView !== 'overview'" :mode="analyticsView === 'patterns' ? 'activity' : 'comparison'" :comparison-visits="comparisonAnalytics" :view-visits="viewAnalytics" :hosts="hosts" :security="securityReport" :reputation-visits="analysisVisits" :analysis-excluded-orders="[...analysisExcluded]" :share-excluded-orders="[...shareExcluded]" @configuration-change="integrationConfiguration = $event" @view-period="showComparisonPeriod" @exclusion-change="excludeRecord" @share-request="openShare" />
+        </section>
+
+        <section v-show="workspace === 'security'" class="workspace-view security-view">
+          <AnalysisWorkbench mode="security" :comparison-visits="comparisonAnalytics" :view-visits="viewAnalytics" :hosts="hosts" :security="securityReport" :reputation-visits="analysisVisits" :analysis-excluded-orders="[...analysisExcluded]" :share-excluded-orders="[...shareExcluded]" @configuration-change="integrationConfiguration = $event" @view-period="showComparisonPeriod" @exclusion-change="excludeRecord" @share-request="openShare" />
+        </section>
       </template>
     </main>
     <footer v-if="!active" class="page-footer"><span>HISTORY ORBIT</span><span>내 기록은 내 기기에. 내 궤도는 내 선택으로.</span></footer>
   </div>
+
+  <dialog ref="geoDialog" class="consent-dialog" aria-labelledby="geo-consent-title">
+    <div class="dialog-title"><h2 id="geo-consent-title">추정 서버 위치</h2><button aria-label="위치 안내 닫기" @click="geoDialog?.close()">닫기</button></div>
+    <p>방문 사이트의 추정 서버 위치를 찾기 위해 외부 위치 서비스를 사용합니다.</p>
+    <details><summary>자세히 보기</summary><div class="detail-copy"><p>Google DNS에 hostname이, GeoJS에 조회한 공용 IP가 전송됩니다. 외부 제공자는 요청자의 IP 등 네트워크 정보를 볼 수 있습니다.</p><p>표시 결과는 방문 당시 실제 서버 위치가 아닌 현재 추정 위치입니다. 동의하지 않아도 위치가 필요 없는 분석과 보안 기능을 사용할 수 있습니다.</p></div></details>
+    <GeolocationPanel v-model:provider="provider" v-model:consent="consent" :querying="querying" :progress="progress" :canceled="canceled" @lookup="startLookup" @cancel="cancelLookup" />
+    <p v-if="consent" class="small muted">동의 상태는 이 분석 세션에서 유지됩니다. 체크를 해제하면 이후 외부 조회가 중단됩니다.</p>
+  </dialog>
 
   <dialog ref="shareDialog" class="share-dialog" aria-labelledby="share-title" @close="shareOpen = false">
     <SharePanel :input="shareInput" @close="shareDialog?.close()" />

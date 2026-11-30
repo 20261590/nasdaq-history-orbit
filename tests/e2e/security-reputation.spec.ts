@@ -40,13 +40,20 @@ async function openSecurity(page: Page, input: unknown = records) {
   await page.getByTestId('file-upload').setInputFiles({
     name: 'synthetic-reputation.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(input)),
   })
-  await page.getByRole('tab', { name: '개인정보 점검', exact: true }).click()
-  return page.getByRole('region', { name: 'Google 사이트 위험 점검' })
+  await page.getByRole('button', { name: '보안', exact: true }).click()
+  return page.getByRole('region', { name: 'Google 위험 검사' })
 }
-async function allowLookup(page: Page) {
+async function allowLookup(page: Page, panel: ReturnType<Page['getByRole']>) {
   await expect(page.getByLabel('개인 Safe Browsing API 키', { exact: true })).toHaveCount(0)
-  await expect(page.getByTestId('safe-browsing-key-status')).toContainText('별도 키 입력 불필요')
-  await page.getByRole('checkbox', { name: /Google 외부 평판 조회에 동의합니다/ }).check()
+  await expect(page.getByTestId('safe-browsing-key-status')).toContainText('배포 키 사용 가능')
+  await panel.getByRole('button', { name: '위험 검사', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Google 위험 검사' })).toBeVisible()
+  await page.getByRole('button', { name: '동의하고 검사', exact: true }).click()
+}
+async function showResults(panel: ReturnType<Page['getByRole']>) {
+  const toggle = panel.getByRole('button', { name: '검사 결과 상세', exact: true })
+  await expect(toggle).toBeVisible()
+  await toggle.click()
 }
 async function mockGoogle(page: Page, duration = '600s', status = 200) {
   const calls: string[] = []
@@ -73,15 +80,15 @@ test('deployment key needs no personal input while consent gates requests and ex
   const calls = await mockGoogle(page)
   const panel = await openSecurity(page)
   await expect(page.getByTestId('total-visits')).toHaveText('4회')
-  await expect(panel.locator('[data-reputation-status="NOT_CHECKED"]')).toHaveCount(3)
-  await expect(panel.getByRole('button', { name: '위험 점검 시작', exact: true })).toBeDisabled()
-  await allowLookup(page)
+  await expect(panel.getByRole('button', { name: '위험 검사', exact: true })).toBeEnabled()
   expect(calls).toEqual([])
-  await panel.getByRole('button', { name: '위험 점검 시작', exact: true }).click()
+  await allowLookup(page, panel)
+  await showResults(panel)
   await expect(panel.locator('[data-reputation-status="KNOWN_THREAT"]')).toHaveCount(1)
   await expect(panel.locator('[data-reputation-status="NO_KNOWN_THREAT"]')).toHaveCount(2)
   await expect(panel.locator('[data-reputation-status="CHECK_FAILED"]')).toHaveCount(0)
-  await expect(panel.locator('[data-reputation-status="KNOWN_THREAT"]')).toContainText('Advisory provided by Google')
+  await panel.getByText('검사 방식과 개인정보', { exact: true }).click()
+  await expect(panel.getByRole('link', { name: 'Advisory provided by Google' })).toBeVisible()
   for (const value of calls) {
     const request = new URL(value)
     expect(request.pathname).toBe('/v5/hashes:search')
@@ -90,8 +97,8 @@ test('deployment key needs no personal input while consent gates requests and ex
     for (const prefix of request.searchParams.getAll('hashPrefixes')) expect(Buffer.from(prefix, 'base64')).toHaveLength(4)
   }
   const firstRequestCount = calls.length
-  await panel.getByRole('button', { name: '위험 점검 시작', exact: true }).click()
-  await expect(panel.getByRole('button', { name: '위험 점검 시작', exact: true })).toBeEnabled()
+  await panel.getByRole('button', { name: '위험 검사', exact: true }).click()
+  await expect(panel.getByRole('button', { name: '위험 검사', exact: true })).toBeEnabled()
   expect(calls).toHaveLength(firstRequestCount)
   const dom = await page.locator('html').evaluate(element => element.outerHTML)
   for (const value of [key, secret, records[0].url]) {
@@ -101,20 +108,20 @@ test('deployment key needs no personal input while consent gates requests and ex
   expect(await page.evaluate(async () => ({
     local: localStorage.length, session: sessionStorage.length, cookies: document.cookie, databases: (await indexedDB.databases()).length,
   }))).toEqual({ local: 0, session: 0, cookies: '', databases: 0 })
-  await panel.getByRole('button', { name: '결과 지우기' }).click()
-  await expect(panel.locator('[data-reputation-status="NOT_CHECKED"]')).toHaveCount(3)
+  await panel.getByRole('button', { name: '동의 철회 및 검사 결과 삭제' }).click()
+  await expect(panel.getByRole('button', { name: '검사 결과 상세' })).toHaveCount(0)
 })
 
 test('Google permission failure never appears as a threat miss', async ({ page }) => {
   await mockGoogle(page, '600s', 403)
   const panel = await openSecurity(page, records.slice(0, 1))
-  await allowLookup(page)
-  await panel.getByRole('button', { name: '위험 점검 시작', exact: true }).click()
+  await allowLookup(page, panel)
+  await showResults(panel)
   await expect(panel.locator('[data-reputation-status="CHECK_FAILED"]')).toHaveCount(1)
   await expect(panel.locator('[data-reputation-status="NO_KNOWN_THREAT"]')).toHaveCount(0)
   await expect(panel.locator('[data-reputation-status="KNOWN_THREAT"]')).toHaveCount(0)
-  await expect(panel).toContainText('Google 확인 완료 0 / 1개 URL · 실패 1개 · 미검사 0개')
-  await expect(panel).toContainText('Google 확인에 성공한 URL이 없습니다. 전체 검사가 실패')
+  await expect(panel).toContainText('0 / 1')
+  await expect(panel).toContainText('Google 확인에 성공한 URL이 없습니다. 실패 결과는 안전으로 처리하지 않았습니다.')
   await expect(panel).toContainText('FORBIDDEN')
   await expect(panel).toContainText('HTTP 403')
   await expect(panel).toContainText('API 사용 설정·웹사이트 제한')
@@ -123,14 +130,14 @@ test('Google permission failure never appears as a threat miss', async ({ page }
 test('expired evidence becomes stale without automatic requests and explicit recheck refreshes it', async ({ page }) => {
   const calls = await mockGoogle(page, '2s')
   const panel = await openSecurity(page, records.slice(0, 1))
-  await allowLookup(page)
-  await panel.getByRole('button', { name: '위험 점검 시작', exact: true }).click()
+  await allowLookup(page, panel)
+  await showResults(panel)
   await expect(panel.locator('[data-reputation-status="KNOWN_THREAT"]')).toHaveCount(1)
   const firstRequestCount = calls.length
   await expect(panel.locator('[data-reputation-status="STALE"]')).toHaveCount(1)
   expect(calls).toHaveLength(firstRequestCount)
   await expect(panel.locator('[data-reputation-status="STALE"]')).not.toContainText('위험 가능성:')
-  await panel.getByRole('button', { name: 'Google에 재검사' }).click()
+  await panel.getByRole('button', { name: '재검사', exact: true }).click()
   await expect(panel.locator('[data-reputation-status="KNOWN_THREAT"]')).toHaveCount(1)
   expect(calls).toHaveLength(firstRequestCount * 2)
 })
@@ -138,18 +145,18 @@ test('expired evidence becomes stale without automatic requests and explicit rec
 test('analysis exclusion removes the URL from reputation targets and Share aggregates', async ({ page }) => {
   const calls = await mockGoogle(page)
   const panel = await openSecurity(page, records.slice(0, 3))
+  await page.getByRole('button', { name: '상세 보기', exact: true }).click()
   await page.getByRole('combobox', { name: '탐지 종류', exact: true }).selectOption('authentication')
-  await page.getByRole('checkbox', { name: '분석에서 제외 (공유에도 적용)', exact: true }).check()
-  await expect(panel.locator('[data-reputation-status="NOT_CHECKED"]')).toHaveCount(2)
-  await allowLookup(page)
-  await panel.getByRole('button', { name: '위험 점검 시작', exact: true }).click()
+  await page.getByRole('checkbox', { name: '분석에서 제외', exact: true }).check()
+  await allowLookup(page, panel)
+  await showResults(panel)
   await expect(panel.locator('[data-reputation-status="NO_KNOWN_THREAT"]')).toHaveCount(2)
   await expect(panel.locator('[data-reputation-status="KNOWN_THREAT"]')).toHaveCount(0)
   const forbidden = threatHash.subarray(0, 4)
   for (const request of calls) for (const prefix of new URL(request).searchParams.getAll('hashPrefixes')) {
     expect(Buffer.from(prefix, 'base64').equals(forbidden)).toBe(false)
   }
-  await page.getByRole('button', { name: '결과 공유', exact: true }).click()
+  await page.getByRole('banner').getByRole('button', { name: '결과 공유', exact: true }).click()
   const share = page.getByRole('dialog', { name: '나의 궤도 공유' })
   await expect(share.getByLabel('압축 공유 URL')).toHaveValue(/#v=1&d=/)
   await expect(share.locator('.share-kpi').first()).toContainText('2건')

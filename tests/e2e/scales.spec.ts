@@ -15,9 +15,11 @@ for (const size of [100, 1000, 10_000]) {
     })
     await expect(page.getByTestId('total-visits')).toHaveText(`${size.toLocaleString('ko-KR')}회`)
     const uploadMs = Date.now() - start
+    await page.getByRole('button', { name: '위치 표시', exact: true }).click()
     await page.getByLabel('위치 공급자').selectOption('mock')
     await page.getByRole('button', { name: '위치 조회', exact: true }).click()
     await expect(page.getByTestId('globe')).not.toHaveAttribute('data-markers', '0')
+    await page.getByRole('button', { name: '위치 안내 닫기' }).click()
     await page.getByTestId('globe').scrollIntoViewIfNeeded()
     const times = await page.evaluate(() => new Promise<number[]>(resolve => {
       const frames: number[] = []

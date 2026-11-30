@@ -63,13 +63,13 @@
 
 `src/app/adapters/share-input.ts`만 기존 Share 입력으로 변환한다. App → Share에는 익명화된 집계만 전달하며 원본 URL, hostname, IP, 제목, 토큰, 개별 방문 시각은 전달하지 않는다.
 
-다음 파일은 다른 팀원의 작업 범위이며 이번 아키텍처 작업에서 수정하지 않는다.
+Share 공개 진입점은 다음 파일로 유지한다.
 
 - `src/features/share/index.ts`
 - `src/features/share/types.ts`
 - `src/features/share/SharePanel.vue`
 
-Share는 NOT IMPLEMENTED 상태다. 계약 변경이 필요하면 `docs/SHARE_HANDOFF.md`와 소비자 테스트를 근거로 별도 PR에서 합의한다.
+Share는 익명 집계 전용 v1로 구현되어 있다. 압축 URL 복원, QR PNG, 결과 PNG와 오류 처리는 `docs/SHARE_HANDOFF.md` 및 Share 회귀 테스트를 기준으로 유지한다.
 
 ## 계약 변경 절차
 

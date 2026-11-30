@@ -27,7 +27,7 @@ test('rapid playback ends at its final destination instead of freezing mid fligh
   await save('rapid-playback-final', frames)
   expect(destinationError(last(frames), 35.6762, 139.6503)).toBeLessThan(0.003)
   await expect(page.getByRole('button', { name: '재생', exact: true })).toBeVisible()
-  expect(last(frames).radius).toBeCloseTo(118, 1)
+  expect(last(frames).radius).toBeCloseTo(140, 1)
 })
 
 test('Korean local, Japan and American playback travels remain regional and continuous', async ({ page }) => {
@@ -45,11 +45,11 @@ test('Korean local, Japan and American playback travels remain regional and cont
       frame.kind === 'sequence' && frame.index === index && frame.phase === 'DWELLING'), trip.arrival)
     await page.getByRole('button', { name: '일시정지', exact: true }).click()
     await save(trip.name, frames)
-    expect(last(frames).radius).toBeCloseTo(118, 1)
+    expect(last(frames).radius).toBeCloseTo(140, 1)
     expect(destinationError(last(frames), trip.lat, trip.lng)).toBeLessThan(0.003)
     expect(maximumRate(frames)).toBeLessThan(0.5)
     if (trip.far) expect(Math.max(...frames.map(frame => frame.radius))).toBeGreaterThan(160)
-    else expect(Math.max(...frames.map(frame => frame.radius))).toBeLessThan(119)
+    else expect(Math.max(...frames.map(frame => frame.radius))).toBeLessThan(141)
     await page.screenshot({ path: `docs/evidence/camera/${trip.name}.png` })
   }
 })
@@ -66,7 +66,7 @@ test('rapid seeks replace a single flight and land on the latest destination', a
   all.push(...await capture(page, 3650))
   expect(destinationError(last(all), 40.7128, -74.006)).toBeLessThan(0.003)
   expect(maximumRate(all)).toBeLessThan(0.5)
-  expect(Math.min(...all.map(frame => frame.radius))).toBeGreaterThan(103.9)
+  expect(Math.min(...all.map(frame => frame.radius))).toBeGreaterThan(139.8)
   await save('rapid-seeks', all)
 })
 
@@ -124,7 +124,7 @@ for (const mode of ['mouse', 'touch'] as const) {
         await page.mouse.up()
         await page.mouse.wheel(0, -100)
       }
-      await expect(page.getByText('자동 카메라 추적이 중지되었습니다.', { exact: false })).toBeVisible()
+      await expect(page.getByText('수동 카메라', { exact: false })).toBeVisible()
       await capture(page, 2000)
       const held = await capture(page, 1500)
       expect(position(last(held)).distanceTo(position(first(held)))).toBeLessThan(0.5)

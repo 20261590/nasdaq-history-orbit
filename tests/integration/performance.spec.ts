@@ -17,13 +17,15 @@ test('complete analyses retain all accepted events at each supported input scale
     await expect(page.getByTestId('total-visits')).toHaveText(`${count.toLocaleString('ko-KR')}회`)
     const uploadMs = Date.now() - start
     const activityStart = Date.now()
-    await page.getByRole('tab', { name: '디지털 활동 패턴' }).click()
+    await page.getByRole('button', { name: '분석', exact: true }).click()
+    await page.getByRole('tab', { name: '패턴', exact: true }).click()
     await expect(page.locator('.activity-metrics > div').filter({ hasText: '방문 이벤트' }).locator('dd')).toHaveText(`${count.toLocaleString('ko-KR')}건`)
     const activityMs = Date.now() - activityStart
     const securityStart = Date.now()
-    await page.getByRole('tab', { name: '개인정보 점검' }).click()
-    await expect(page.locator('.security-metrics > div').filter({ hasText: '검토 가능' }).locator('dd')).toHaveText(`${count.toLocaleString('ko-KR')}건`)
-    await expect(page.locator('.security-metrics > div').filter({ hasText: '탐지된 기록' }).locator('dd')).toHaveText('0건')
+    await page.getByRole('button', { name: '보안', exact: true }).click()
+    await page.getByRole('button', { name: '상세 보기', exact: true }).click()
+    await expect(page.locator('.local-metrics > div').filter({ hasText: '검토 가능' }).locator('dd')).toHaveText(`${count.toLocaleString('ko-KR')}건`)
+    await expect(page.locator('.local-metrics > div').filter({ hasText: '탐지 기록' }).locator('dd')).toHaveText('0건')
     results.push({ count, bytes, uploadMs, activityMs, securityMs: Date.now() - securityStart })
   }
   await writeFile(info.outputPath('scales.json'), JSON.stringify({ browser: info.project.name, results }, null, 2))

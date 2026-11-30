@@ -17,19 +17,21 @@ test('missing deployment key is explicit and optional personal key remains usabl
       { url: 'https://example.com/path', timestamp: '2026-11-10T09:00:00Z' },
     ])),
   })
-  await page.getByRole('tab', { name: '개인정보 점검', exact: true }).click()
-  const panel = page.getByRole('region', { name: 'Google 사이트 위험 점검' })
-  const start = panel.getByRole('button', { name: '위험 점검 시작', exact: true })
+  await page.getByRole('button', { name: '보안', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Google 위험 검사' })
+  const start = panel.getByRole('button', { name: '위험 검사', exact: true })
 
   await expect(page.getByTestId('safe-browsing-key-status')).toContainText('배포 키 미설정')
+  await start.click()
   await expect(page.getByLabel('개인 Safe Browsing API 키', { exact: true })).toBeVisible()
-  await page.getByRole('checkbox', { name: /Google 외부 평판 조회에 동의합니다/ }).check()
-  await expect(start).toBeDisabled()
+  const accept = page.getByRole('button', { name: '동의하고 검사', exact: true })
+  await expect(accept).toBeDisabled()
   expect(calls).toEqual([])
 
   await page.getByLabel('개인 Safe Browsing API 키', { exact: true }).fill(personalKey)
-  await expect(start).toBeEnabled()
-  await start.click()
+  await expect(accept).toBeEnabled()
+  await accept.click()
+  await panel.getByRole('button', { name: '검사 결과 상세', exact: true }).click()
   await expect(panel.locator('[data-reputation-status="NO_KNOWN_THREAT"]')).toHaveCount(1)
   expect(calls).toHaveLength(1)
 

@@ -1,0 +1,44 @@
+[
+  {
+    "label": "desktop",
+    "errors": [],
+    "viewport": [
+      1440,
+      1000
+    ],
+    "documentHeight": 1097,
+    "overflow": false,
+    "globeHeight": 610,
+    "cameraRadius": "310.00",
+    "markerMinPx": "4.56",
+    "markerMaxPx": "5.56",
+    "speed": "2",
+    "arrival": {
+      "cameraRadius": 140,
+      "markerMinPx": 4.56,
+      "markerMaxPx": 5.56,
+      "motionState": "IDLE"
+    }
+  },
+  {
+    "label": "mobile",
+    "errors": [],
+    "viewport": [
+      390,
+      844
+    ],
+    "documentHeight": 1147,
+    "overflow": false,
+    "globeHeight": 472.625,
+    "cameraRadius": "316.35",
+    "markerMinPx": "4.50",
+    "markerMaxPx": "4.50",
+    "speed": "2",
+    "arrival": {
+      "cameraRadius": 152.41,
+      "markerMinPx": 4.56,
+      "markerMaxPx": 5.56,
+      "motionState": "IDLE"
+    }
+  }
+]

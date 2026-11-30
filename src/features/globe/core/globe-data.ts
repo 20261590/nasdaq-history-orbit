@@ -7,6 +7,7 @@ export interface Marker {
   readonly count: number
   readonly radius: number
   readonly color: string
+  readonly active?: boolean
 }
 
 export interface OrbitArc {
@@ -34,6 +35,7 @@ export function makeMarkers(hosts: readonly HostLocation[], sites: readonly Site
     lat: group.lat, lng: group.lng, domains: [...group.domains], count: group.count,
     radius: Math.min(1.25, 0.3 + Math.log2(group.count + 1) * 0.1),
     color: group.domains.has(selected) ? '#f5cb82' : '#63dbd4',
+    active: group.domains.has(selected),
   }))
 }
 

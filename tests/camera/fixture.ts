@@ -50,7 +50,9 @@ export async function openCameraHistory(page: Page, records: readonly { readonly
   await page.getByTestId('file-upload').setInputFiles({
     name: 'camera-history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(records)),
   })
+  await page.getByRole('button', { name: '위치 표시', exact: true }).click()
   await page.getByRole('checkbox', { name: '외부 위치 조회에 동의합니다' }).check()
   await page.getByRole('button', { name: '위치 조회', exact: true }).click()
   await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', String(locations.length))
+  await page.getByRole('button', { name: '위치 안내 닫기' }).click()
 }

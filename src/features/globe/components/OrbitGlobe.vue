@@ -7,6 +7,7 @@ import {
 import ThreeGlobe from 'three-globe'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Marker, OrbitArc } from '../core/globe-data'
+import { projectMarkerRadius } from '../core/marker-scale'
 import { createCameraFlight, sampleAutomaticFlight, sampleCameraFlight } from '../core/camera-flight'
 import type { CameraFlight } from '../core/camera-flight'
 import { MotionClock, motionProgress } from '../core/motion-clock'
@@ -26,6 +27,9 @@ const emit = defineEmits<{
 }>()
 const root = ref<HTMLDivElement>()
 const unavailable = ref(false)
+const cameraRadius = ref(0)
+const markerMinimumPx = ref(0)
+const markerMaximumPx = ref(0)
 const connection = 'connection' in navigator && typeof navigator.connection === 'object' && navigator.connection !== null
   ? navigator.connection : undefined
 const reducedQuality = ref(navigator.hardwareConcurrency <= 4 || Boolean(connection && 'saveData' in connection && connection.saveData))
@@ -49,12 +53,35 @@ let lastKey = -1
 let renderedFrames = 0
 let slowFrames = 0
 let previousFrame = 0
+let lastMarkerScaleRadius = 0
+let lastMarkerScaleAt = 0
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function updateData() {
+  updateMarkerScale(true)
   globe?.pointsData([...props.markers])
   globe?.arcsData([...props.arcs])
   globe?.arcDashAnimateTime(props.playing && !reduced ? 1600 / props.speed : 0)
+}
+
+function updateMarkerScale(force = false) {
+  if (!globe || !camera || !root.value) return
+  const radius = camera.position.length()
+  const now = performance.now()
+  if (!force && now - lastMarkerScaleAt < 160
+    && Math.abs(radius - lastMarkerScaleRadius) / Math.max(1, lastMarkerScaleRadius) < 0.1) return
+  const globeRadius = globe.getGlobeRadius()
+  const height = root.value.clientHeight
+  const projected = props.markers.map(marker =>
+    projectMarkerRadius(marker, radius, globeRadius, height, camera?.fov ?? 40))
+  globe.pointRadius(point => projectMarkerRadius(
+    point as Marker, radius, globeRadius, height, camera?.fov ?? 40,
+  ).worldRadius)
+  cameraRadius.value = radius
+  markerMinimumPx.value = projected.length ? Math.min(...projected.map(item => item.screenRadiusPx)) : 0
+  markerMaximumPx.value = projected.length ? Math.max(...projected.map(item => item.screenRadiusPx)) : 0
+  lastMarkerScaleRadius = radius
+  lastMarkerScaleAt = now
 }
 
 function applyQuality() {
@@ -102,7 +129,8 @@ function applyCommand(initial = false) {
     return
   }
   const target = command.target
-  const fit = target.distance >= 2 ? Math.max(1, 1 / camera.aspect) : 1
+  const fit = target.distance >= 2 ? Math.max(1, 1 / camera.aspect)
+    : Math.max(1, 0.82 / camera.aspect)
   const altitude = (1 + target.distance) * fit - 1
   const coordinates = globe.getCoords(target.lat, target.lng, altitude)
   const destination = new Vector3(coordinates.x, coordinates.y, coordinates.z)
@@ -258,6 +286,7 @@ onMounted(() => {
     if (controlled) camera.lookAt(0, 0, 0)
     else controls.update()
     renderer.render(scene, camera)
+    updateMarkerScale()
     // Dwell begins only after the exact endpoint has actually been rendered.
     if (clock.state === 'DECELERATING' && clock.progress === 1) {
       const arrived = !flight || camera.position.distanceTo(flight.destination.clone().multiplyScalar(flight.endRadius)) < 1e-5
@@ -296,7 +325,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="root" class="globe-canvas" data-testid="globe" :data-markers="markers.length" :data-arcs="arcs.length" :data-quality="reducedQuality ? 'reduced' : 'standard'">
+  <div ref="root" class="globe-canvas" data-testid="globe" :data-markers="markers.length" :data-arcs="arcs.length" :data-quality="reducedQuality ? 'reduced' : 'standard'" :data-camera-radius="cameraRadius.toFixed(2)" :data-marker-min-px="markerMinimumPx.toFixed(2)" :data-marker-max-px="markerMaximumPx.toFixed(2)">
     <p v-if="reducedQuality && !unavailable" class="render-quality-note" role="status">기기 성능에 맞춰 표시 해상도를 낮췄습니다.</p>
     <div v-if="unavailable" role="status" class="webgl-error">
       <h2>3D 지구본을 시작할 수 없습니다</h2>

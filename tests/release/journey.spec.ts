@@ -38,6 +38,7 @@ test('supported files globe and timeline work at root and subpath under release 
   await expect(page.getByTestId('total-visits')).toHaveText('6회')
   await expect(page.getByTestId('unique-sites')).toHaveText('3개')
   expect(requests).toEqual([])
+  await page.getByRole('button', { name: '위치 표시', exact: true }).click()
   await page.getByRole('checkbox', { name: '외부 위치 조회에 동의합니다' }).check()
   await page.getByRole('button', { name: '위치 조회', exact: true }).click()
   await expect(page.getByRole('button', { name: '조회 취소' })).toBeVisible()
@@ -45,6 +46,7 @@ test('supported files globe and timeline work at root and subpath under release 
   await expect(page.getByRole('button', { name: '조회 취소' })).toBeHidden()
   await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '2')
   await expect(page.getByText(/성공 2 · 실패 1/)).toBeVisible()
+  await page.getByRole('button', { name: '위치 안내 닫기' }).click()
   const canvas = page.getByTestId('globe').locator('canvas')
   const webgl = await canvas.count() === 1
   const renderer = webgl ? await canvas.evaluate(element => {
@@ -66,9 +68,11 @@ test('supported files globe and timeline work at root and subpath under release 
   await page.getByTestId('file-upload').setInputFiles('tests/fixtures/takeout-rc.json')
   await expect(page.getByTestId('total-visits')).toHaveText('6회')
   expect(requests.length).toBe(beforeSubpath)
+  await page.getByRole('button', { name: '위치 표시', exact: true }).click()
   await page.getByRole('checkbox', { name: '외부 위치 조회에 동의합니다' }).check()
   await page.getByRole('button', { name: '위치 조회', exact: true }).click()
   await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '2')
+  await page.getByRole('button', { name: '위치 안내 닫기' }).click()
   await page.screenshot({ path: `docs/evidence/rc/analysis-subpath-${info.project.name}.png`, fullPage: true })
   await page.goto('/')
   await page.getByTestId('file-upload').setInputFiles({

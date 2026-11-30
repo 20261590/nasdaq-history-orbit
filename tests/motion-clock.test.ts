@@ -3,7 +3,7 @@ import { MotionClock, dwellDurationMs, flightDurationMs, motionProgress } from '
 import type { CameraCommand } from '../src/features/globe'
 
 const command = (key = 1, kind: CameraCommand['kind'] = 'sequence', explicit = true): CameraCommand => ({
-  key, kind, explicit, target: { lat: 37.5665, lng: 126.978, distance: 0.18 },
+  key, kind, explicit, target: { lat: 37.5665, lng: 126.978, distance: 0.4 },
 })
 
 describe('distance and motion profile', () => {
@@ -53,16 +53,16 @@ describe('distance and motion profile', () => {
 describe('arrival owned scheduling', () => {
   it('requires endpoint confirmation and a full dwell before one completion', () => {
     const clock = new MotionClock()
-    clock.start(command(7), 250)
+    clock.start(command(7), 250, 3500, 2)
     clock.advance(100000, 4)
     expect(clock.state).toBe('DECELERATING')
     expect(clock.takeCompletion()).toBeUndefined()
     expect(clock.dwellElapsed).toBe(0)
     clock.confirmArrival()
-    clock.advance(1999, 4)
+    clock.advance(499, 4)
     expect(clock.state).toBe('DWELLING')
     expect(clock.takeCompletion()).toBeUndefined()
-    clock.advance(1, 4)
+    clock.advance(2, 4)
     expect(clock.state).toBe('IDLE')
     expect(clock.takeCompletion()).toBe(7)
     expect(clock.takeCompletion()).toBeUndefined()
@@ -107,19 +107,18 @@ describe('arrival owned scheduling', () => {
     clock.advance(100, 2)
     expect(clock.flightElapsed).toBeCloseTo(3950, 6)
   })
-  it('freezes dwell independently of the flight speed multiplier', () => {
+  it('applies playback speed to dwell while pause still freezes observation', () => {
     const clock = new MotionClock()
-    clock.start(command(), 12000)
+    clock.start(command(), 12000, 3500, 4)
     clock.finishFlight()
     clock.confirmArrival()
-    clock.advance(900, 4)
+    clock.advance(100, 4)
+    expect(clock.dwellElapsed).toBe(400)
     clock.pause()
     clock.advance(9000, 4)
-    expect(clock.dwellElapsed).toBe(900)
+    expect(clock.dwellElapsed).toBe(400)
     clock.resume()
-    clock.advance(clock.dwellDuration - 901, 4)
-    expect(clock.takeCompletion()).toBeUndefined()
-    clock.advance(1, 4)
+    clock.advance(1000, 4)
     expect(clock.takeCompletion()).toBe(1)
   })
   it('keeps long destination observation between 2.5 and 3 seconds', () => {

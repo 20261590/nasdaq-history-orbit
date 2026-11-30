@@ -98,8 +98,8 @@ export class MotionClock {
     switch (this.state) {
       case 'IDLE': case 'MANUAL': case 'PAUSED': return
       case 'DWELLING':
-        // Observation is real active time, never shortened below two seconds by speed.
-        this.dwellElapsed = Math.min(this.dwellDuration, this.dwellElapsed + deltaMs)
+        this.dwellElapsed = Math.min(this.dwellDuration, this.dwellElapsed
+          + this.scaledDelta(deltaMs, speed))
         if (this.dwellElapsed >= this.dwellDuration) { this.state = 'IDLE'; this.completion = true }
         return
       case 'ACCELERATING': case 'CRUISING': case 'DECELERATING':

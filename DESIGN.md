@@ -1,9 +1,8 @@
 # History Orbit Design System
 
 ## 0. Research Log
-Embedded sources: taste-skill restraint and Linear tonal surfaces; customized as a geographic analysis workspace. Candidates: Linear, Vercel, NASA-style data observatories. Chosen: Linear structural precision with cyan geography, rather than its branded violet.
-Layout reference: https://github.com/changeroa/StyleGallery ; semantic sidebar and viewport shell principles.
-The user's dark, globe-first brief supplies the visual direction; no generated mockup is required.
+Reviewed 2026-11-30 with the available `sites:sites` design guidance. No dedicated product-design skill was available. References were used as principles rather than copied: earth.nullschool for a globe-first surface and deferred controls, Linear for compact hierarchy, NASA Eyes and Worldview for quiet spatial navigation and time controls, and Globe.GL for technical marker/arc expression.
+The chosen direction is **Minimal Geographic Workspace**: a quiet observatory with three persistent workspaces—탐색, 분석, 보안—and a separate share action.
 
 ## 1. Atmosphere & Identity
 A quiet geographic observatory. A large textured earth is the visual anchor. Warm white text, midnight surfaces and cyan routes distinguish data from controls. No decorative marketing metrics.
@@ -19,16 +18,17 @@ Display 48px/1.15 weight 650; h1 32px/1.2 weight 650; h2 24px/1.3 weight 600; h3
 
 ## 4. Spacing & Layout
 4px base: 4, 8, 12, 16, 24, 32, 48, 64px. Controls minimum 44px. Radius 6px controls, 12px panels. Neutral one-pixel borders; no accent edge stripes.
-Layout: analysis - globe with supporting ranking -> sidebar viewport shell (https://github.com/changeroa/StyleGallery); scroll owner: document on mobile, .insights on wide screens; anti-patterns: fixed mobile panes, unbounded canvas, multiple nested scrolling regions.
-Layout: integration workspace - compare complete records and review masked findings without crowding the globe -> document stack with intrinsic comparison groups (existing project layout primitives); scroll owner: document, with explicitly labelled two-dimensional heatmap/table overflow only; anti-patterns: fixed mobile panels, nested vertical lists, rendering every record as a DOM row.
-Layout: sharing - 현재는 구현 예정 상태를 알리는 native modal -> 기존 제목·닫기 행과 `.share-body`만 사용; scroll owner: .share-body; anti-patterns: 새 페이지 레이아웃, 문서가 modal 뒤로 스크롤되는 구성, PNG용 live 3D renderer.
-Wide: header, globe/main with 340px insights column, timeline footer; below 1000px single column with 420px globe. Initial upload pairs explanation with live decorative earth preview; errors remain in reading order.
+Layout: the top bar owns `탐색 | 분석 | 보안`; the share action remains independent. Workspace switching uses mounted views so imported records, lookup results, filters, exclusions and Safe Browsing cache survive. Leaving 탐색 pauses playback but does not reset it.
+탐색 is a viewport-like globe surface with compact playback beneath it. Site, filters and geographic caveats move into a contextual desktop drawer/mobile bottom sheet. GeoIP consent lives in a native modal.
+분석 begins with four metrics and an overview, then uses `개요 | 패턴 | 기간 비교` to avoid exposing every chart and table at once. 보안 begins with one four-value summary; local URL rows and Google results are opt-in details.
+Sharing uses the implemented native dialog with compressed URL restore, QR PNG and summary PNG. The dialog owns its scroll; it does not introduce a page or serialize raw URLs, IPs or tokens.
+Measured baseline at 1440×1000 was 5,026 px document height and 8,760 px at 390×844. The redesigned 탐색 state is approximately 1,100 px in both conditions without horizontal overflow.
 
 ## 5. Components and screen briefs
 Button: primary cyan, secondary neutral; same dimensions across hover, focus, disabled, pending. Input/select: tonal background, label always visible. Metrics: four-column definition list, two on mobile. Ranking: ordered rows with full-width selectable button and proportional bar. Dialog: native dialog with heading, close action, semantic inputs and bounded scrolling. Progress: native progress plus live text.
 Initial primary action: JSON 선택. Priority: purpose, upload, privacy. Required: drop area, size/formats, demo, no-server statement.
 Analysis primary action: 재생 after location lookup. Priority: globe, current visit, ranking. Required: consent, source label, progress/cancel/retry, periods, camera controls, timeline, all chart distributions, uncertainty.
-Share primary action: 현재 없음. 헤더의 결과 공유와 개인정보 점검의 공유 전 검토는 같은 안내 modal을 연다. URL·QR·PNG·미리보기·복원은 NOT IMPLEMENTED이며, 구현할 때도 기존 modal 스타일과 레이아웃을 유지한다.
+Share primary action: 결과 공유. The header and security review open the same implemented dialog. It supports compressed URL creation/restoration, QR PNG, anonymous result PNG and malformed-link handling while excluding raw URL/IP/token data.
 Empty/errors: clear readable error with retry or file action, no fabricated content.
 Comparison primary action: 비교하기. Priorities: A/B ranges and scope, observed changes, distributions and site ranks. Required: 7/30/month/custom presets, coverage warnings, all/located country denominators, new/absent sites, neutral A/B globe-period links. Site/country choices apply; globe dates do not erase the independent A/B comparison.
 Activity primary action: 세션 기준 적용. Priorities: observed events/switches/session fragments, time distributions, fragment and repeated-edge detail. Required: adjustable30minute default, hourly unique domains and switches, gap buckets, weekday/hour heatmap, session counts, dense hours, UTC late-night share. No attention, productivity, medical or network-volume claims.
@@ -36,8 +36,10 @@ Security primary action: 공유 전 검토. Priorities: inspected/detected/type 
 Integration primitives reuse existing native labelled controls, neutral borders, definition-list metrics, semantic tables/details and token colors. New panels and chart helpers use scoped styles. Lists paginate; charts retain text equivalents. Both themes and keyboard focus remain supported.
 Future image export primary action: PNG 저장. Required: History Orbit, safe static globe illustration or explicitly disclosed summary fallback, UTC day-level data range, visit/site statistics, estimated country distribution and selected analysis values. Anonymous by default; names require explicit choice. Raw URL/query/title/IP/hostname/domain/exact visit times never enter the painter input.
 
-## 6. Motion
-160ms UI state changes; new panels use native controls and restrained state feedback. Existing camera policy is protected: distance-based2–10second flights, actual arrival then at least2seconds observation, shared motion clock and explicit seek/manual ownership. This integration does not change those parameters. Canvas pauses off-screen and when document is hidden.
+## 6. Motion and geographic scale
+160ms UI state changes; panels use native controls and restrained feedback. Automatic playback and seek arrive at normalized distance `0.40` (camera radius about 140 for globe radius 100) instead of `0.18`/118. Narrow canvases add aspect-fit distance so mobile never crops the destination context. Quintic acceleration/deceleration, exact rendered arrival, pause/resume, seek and manual ownership remain intact.
+Default playback is 2×. The multiplier applies to both flight and observation, so the existing 2–3 second virtual dwell becomes about 1–1.5 seconds at the default while original timestamps and order remain unchanged.
+Marker radii are projected from camera radius, globe radius, 40° FOV and canvas height to a target 3–7 px screen radius. Count-based differences and the selected +1 px emphasis remain. Projection updates are limited to 160 ms and a 10% camera-radius bucket to avoid rebuilding merged point geometry every frame. Canvas pauses off-screen and when the document is hidden.
 
 ## 7. Depth
 Tonal separation and neutral borders. Glow belongs only to geographic markers and atmosphere as requested; no glow around controls.
@@ -46,5 +48,5 @@ Tonal separation and neutral borders. Glow belongs only to geographic markers an
 Native keyboard controls, 44px targets, visible focus ring, aria-live progress/errors. Charts have text summaries. Canvas has equivalent location list and description. Both system theme and explicit dark/light control supported; default dark per brief.
 
 ## 9. Ideal state and gap ledger
-New visitor chooses local JSON or demo without network transmission. Analyst explicitly consents to hostname/IP lookups, sees partial failures, navigates a faithful globe and full statistics. Share is an honest placeholder until a bounded anonymous snapshot contract and its URL, QR, PNG, preview, and restore implementations exist.
-Initial ledger: Share is NOT IMPLEMENTED. Its future work must close with browser evidence of the modal, generated outputs, restore and malformed-link states at 390px and 1440px, without changing the established layout.
+New visitors choose local JSON or demo without network transmission. Imported history opens directly into 탐색. GeoIP and Safe Browsing use separate first-use consent dialogs with concise summaries and expandable technical detail. Refusing either still leaves local analysis available.
+Share is implemented and covered by URL/QR/PNG/restore tests. Remaining design work should preserve the three-workspace information architecture and avoid returning global analytics, security and technical caveats to one long document.

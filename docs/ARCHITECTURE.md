@@ -16,7 +16,7 @@ src/
 │   ├── globe/             # Three.js, 궤적, 카메라, 재생
 │   ├── analytics/         # 통계, 비교, 활동 분석, 차트
 │   ├── security/          # 개인정보 점검, 제외 정책, Safe Browsing v5
-│   └── share/             # 동결된 NOT IMPLEMENTED 계약
+│   └── share/             # 익명 집계 URL·QR·PNG 생성과 복원
 ├── shared/
 │   ├── styles/            # 디자인 토큰과 공통 UI 스타일
 │   ├── types/             # Feature 경계를 통과하는 공통 데이터 계약
@@ -53,7 +53,7 @@ JSON File / Drop
        ├─> Geolocation.LocationEngine (동의 후 hostname/IP 조회)
        │     └─> HostLocation[] -> Globe
        └─> Analytics (Statistics / Comparison / Activity)
-             └─> App adapter -> 익명 집계 ShareInput -> frozen SharePanel
+             └─> App adapter -> 익명 집계 ShareInput -> SharePanel
 ```
 
 원본 URL은 History와 Security 경계 안에서 필요한 기간만 유지한다. Geolocation은 hostname과 공용 IP만 사용하며, Analytics는 정규화된 이벤트를 사용한다. Share 어댑터는 기존 계약이 허용하는 집계만 명시적으로 복사한다.
@@ -62,10 +62,10 @@ JSON File / Drop
 
 - History: 파일 크기와 JSON 형식 검증, 공용 웹 방문 URL 파싱, 등록 도메인 정규화, 중복 제거, 시간순 정렬, 재생 샘플링.
 - Geolocation: Google DoH, GeoJS, 공용 IP 검증, 요청 취소·동시성·캐시, 공급자 응답 검증, 위치 정밀도 표시.
-- Globe: 마커·아크 계산, Three.js 수명주기, 비행 보간, 최소 2초 체류, 일시정지·재생 동기화. 리팩터링에서는 알고리즘을 변경하지 않았다.
+- Globe: 마커·아크 계산, Three.js 수명주기, 비행 보간, 속도 비례 관찰, 화면 크기 보정 마커, 일시정지·재생 동기화.
 - Analytics: 방문 통계, 사이트 순위, UTC 분포, 기간 비교, 세션·전환 분석과 차트.
 - Security: 로컬 개인정보 탐지, URL 마스킹, 분석/공유 제외, Google Safe Browsing v5. Safe Browsing 엔진과 공개 배포 키 정책은 유지한다.
-- Share: `index.ts`, `types.ts`, `SharePanel.vue`가 동결돼 있으며 NOT IMPLEMENTED다. App 어댑터만 기존 입력 계약을 만든다.
+- Share: 익명 집계의 Deflate·Base64URL 생성과 복원, QR PNG·결과 PNG 다운로드, 잘못된 fragment 처리. App 어댑터가 원본 URL·IP·사이트 식별자를 전달하지 않는다.
 
 ## Vue, CSS, TypeScript 분리
 
@@ -76,5 +76,5 @@ Feature 컴포넌트의 template과 이벤트 연결은 `components/*.vue`, 계�
 - `useHistoryOrbit`이 화면 전체 실행 순서와 취소 가능한 작업을 조정한다. App.vue는 공개 컴포넌트 조합과 상태 전달만 담당한다.
 - 공통 `Visit`, `HostLocation`, `Statistics` 계약은 `shared/types`에 둔다. 한 기능에만 필요한 비교·활동·Safe Browsing 타입은 해당 Feature에 남긴다.
 - Share 변환은 `app/adapters/share-input.ts`에 둔다. Analytics나 Security가 Share 내부 계약에 직접 결합되지 않게 한다.
-- 카메라, 분석, Safe Browsing 알고리즘은 파일 이동과 import 경로 정리만 수행하고 계산 의미를 바꾸지 않는다.
+- 카메라·마커·재생 정책은 `globe/core`에, 분석과 Safe Browsing 계산은 각 Feature 내부에 유지한다.
 - GitHub Pages base path와 배포 workflow는 기존 설정을 유지한다.
