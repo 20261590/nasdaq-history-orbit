@@ -112,7 +112,7 @@ function compare() {
             <div><dt>고유 사이트</dt><dd>{{ number(period.data.uniqueSites) }}개</dd></div>
           </dl>
           <p class="small muted">방문 관찰일 {{ number(period.data.coverage.observedDays) }}일 · 위치 확인 {{ number(period.data.locatedEvents) }}건 · 미확인 {{ number(period.data.unlocatedEvents) }}건</p>
-          <ul class="coverage"><li v-for="warning in period.data.coverage.warnings" :key="warning">{{ warnings[warning] }}</li></ul>
+          <details><summary>기록 범위 자세히 보기</summary><ul class="coverage"><li v-for="warning in period.data.coverage.warnings" :key="warning">{{ warnings[warning] }}</li></ul></details>
         </section>
       </div>
       <section class="report-section">
@@ -128,24 +128,24 @@ function compare() {
           </div>
         </dl>
       </section>
-      <section class="report-section">
-        <h3>사이트 순위와 점유율</h3>
+      <details class="report-section">
+        <summary>사이트 순위와 점유율</summary>
         <p class="small muted">새로 관찰된 사이트와 관찰되지 않은 사이트를 포함합니다. 순위 변화 양수는 A의 순위 상승입니다. 전체 {{ number(report.siteChanges.length) }}개 · {{ report.siteChanges.length ? sitePage * pageSize + 1 : 0 }}–{{ Math.min((sitePage + 1) * pageSize, report.siteChanges.length) }}개 표시</p>
-        <div v-if="report.siteChanges.length" class="table-wrap" role="region" aria-label="사이트 비교 표, 가로 스크롤 가능" tabindex="0">
-          <table><thead><tr><th scope="col">사이트</th><th scope="col">상태</th><th scope="col">순위 A / B</th><th scope="col">순위 변화</th><th scope="col">횟수 A / B</th><th scope="col">횟수 변화</th><th scope="col">점유율 A / B</th><th scope="col">점유율 변화</th></tr></thead>
-            <tbody><tr v-for="site in report.siteChanges.slice(sitePage * pageSize, (sitePage + 1) * pageSize)" :key="site.domain">
-              <th scope="row">{{ site.domain }}</th>
-              <td>{{ site.rankB === null ? '새로 관찰' : site.rankA === null ? '관찰되지 않음' : '양쪽 관찰' }}</td>
-              <td>A {{ site.rankA ?? '—' }} · B {{ site.rankB ?? '—' }}</td><td>{{ site.rankDelta === null ? '—' : signed(site.rankDelta) }}</td>
-              <td>A {{ number(site.countA) }} · B {{ number(site.countB) }}</td><td>{{ signed(site.countDelta) }}</td>
-              <td>A {{ percent(site.shareA) }} · B {{ percent(site.shareB) }}</td><td>{{ points(site.shareDelta) }}</td>
+        <div v-if="report.siteChanges.length" class="table-wrap" role="region" aria-label="사이트 비교" tabindex="0">
+          <table class="responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">사이트</th><th role="columnheader" scope="col">상태</th><th role="columnheader" scope="col">순위 A / B</th><th role="columnheader" scope="col">순위 변화</th><th role="columnheader" scope="col">횟수 A / B</th><th role="columnheader" scope="col">횟수 변화</th><th role="columnheader" scope="col">점유율 A / B</th><th role="columnheader" scope="col">점유율 변화</th></tr></thead>
+            <tbody role="rowgroup"><tr role="row" v-for="site in report.siteChanges.slice(sitePage * pageSize, (sitePage + 1) * pageSize)" :key="site.domain">
+              <th role="rowheader" scope="row">{{ site.domain }}</th>
+              <td role="cell" data-label="상태">{{ site.rankB === null ? '새로 관찰' : site.rankA === null ? '관찰되지 않음' : '양쪽 관찰' }}</td>
+              <td role="cell" data-label="순위 A / B">A {{ site.rankA ?? '—' }} · B {{ site.rankB ?? '—' }}</td><td role="cell" data-label="순위 변화">{{ site.rankDelta === null ? '—' : signed(site.rankDelta) }}</td>
+              <td role="cell" data-label="횟수 A / B">A {{ number(site.countA) }} · B {{ number(site.countB) }}</td><td role="cell" data-label="횟수 변화">{{ signed(site.countDelta) }}</td>
+              <td role="cell" data-label="점유율 A / B">A {{ percent(site.shareA) }} · B {{ percent(site.shareB) }}</td><td role="cell" data-label="점유율 변화">{{ points(site.shareDelta) }}</td>
             </tr></tbody></table>
         </div>
         <p v-else class="muted">두 기간에 관찰된 사이트가 없습니다.</p>
         <nav v-if="report.siteChanges.length > pageSize" class="pager" aria-label="사이트 페이지"><button :disabled="sitePage === 0" @click="sitePage--">이전</button><span>{{ sitePage + 1 }} / {{ Math.ceil(report.siteChanges.length / pageSize) }}</span><button :disabled="(sitePage + 1) * pageSize >= report.siteChanges.length" @click="sitePage++">다음</button></nav>
-      </section>
-      <section class="report-section">
-        <h3>시간과 요일 분포</h3>
+      </details>
+      <details class="report-section">
+        <summary>시간과 요일 분포</summary>
         <p class="small muted">방문 이벤트 수 · A − B 차이는 아래 표에서 확인할 수 있습니다.</p>
         <InsightsBars title="시간대별 방문" :labels="hours" :series="[{ name: 'A 이벤트', values: report.a.hours24 }, { name: 'B 이벤트', values: report.b.hours24 }]" />
         <InsightsBars title="요일별 방문" :labels="weekdays" :series="[{ name: 'A 이벤트', values: report.a.weekdays7 }, { name: 'B 이벤트', values: report.b.weekdays7 }]" />
@@ -156,24 +156,24 @@ function compare() {
               <tr v-for="(change, index) in report.changes.weekdays7" :key="`weekday-${index}`"><th scope="row">{{ weekdays[index] }}요일</th><td>{{ signed(change.countDelta) }}</td><td>{{ points(change.shareDelta) }}</td></tr></tbody>
           </table></div>
         </details>
-      </section>
-      <section class="report-section">
-        <h3>대표 국가 비교</h3>
+      </details>
+      <details class="report-section">
+        <summary>대표 국가 비교</summary>
         <p class="small muted">각 방문의 대표 위치 기준입니다. 전체 이벤트와 위치 확인 이벤트를 서로 다른 분모로 계산합니다. 전체 {{ number(report.changes.countries.length) }}개 국가.</p>
-        <div v-if="report.changes.countries.length" class="table-wrap" role="region" aria-label="국가 비교 표, 가로 스크롤 가능" tabindex="0"><table>
-          <thead><tr><th scope="col">국가</th><th scope="col">횟수 A / B</th><th scope="col">횟수 변화</th><th scope="col">전체 이벤트 중 A / B</th><th scope="col">전체 점유율 변화</th><th scope="col">위치 확인 이벤트 중 A / B</th><th scope="col">위치 확인 점유율 변화</th></tr></thead>
-          <tbody><tr v-for="country in report.changes.countries.slice(countryPage * pageSize, (countryPage + 1) * pageSize)" :key="country.code">
-            <th scope="row">{{ country.label }}</th>
-            <td>A {{ number(report.a.countries.find(item => item.code === country.code)?.count ?? 0) }} · B {{ number(report.b.countries.find(item => item.code === country.code)?.count ?? 0) }}</td>
-            <td>{{ signed(country.countDelta) }}</td>
-            <td>A {{ percent(report.a.countries.find(item => item.code === country.code)?.shareAllEvents ?? 0) }} · B {{ percent(report.b.countries.find(item => item.code === country.code)?.shareAllEvents ?? 0) }}</td>
-            <td>{{ points(country.shareAllEventsDelta) }}</td>
-            <td>A {{ percent(report.a.countries.find(item => item.code === country.code)?.shareLocatedEvents ?? 0) }} · B {{ percent(report.b.countries.find(item => item.code === country.code)?.shareLocatedEvents ?? 0) }}</td>
-            <td>{{ points(country.shareLocatedEventsDelta) }}</td>
+        <div v-if="report.changes.countries.length" class="table-wrap" role="region" aria-label="국가 비교" tabindex="0"><table class="responsive-table" role="table">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">국가</th><th role="columnheader" scope="col">횟수 A / B</th><th role="columnheader" scope="col">횟수 변화</th><th role="columnheader" scope="col">전체 이벤트 중 A / B</th><th role="columnheader" scope="col">전체 점유율 변화</th><th role="columnheader" scope="col">위치 확인 이벤트 중 A / B</th><th role="columnheader" scope="col">위치 확인 점유율 변화</th></tr></thead>
+          <tbody role="rowgroup"><tr role="row" v-for="country in report.changes.countries.slice(countryPage * pageSize, (countryPage + 1) * pageSize)" :key="country.code">
+            <th role="rowheader" scope="row">{{ country.label }}</th>
+            <td role="cell" data-label="횟수 A / B">A {{ number(report.a.countries.find(item => item.code === country.code)?.count ?? 0) }} · B {{ number(report.b.countries.find(item => item.code === country.code)?.count ?? 0) }}</td>
+            <td role="cell" data-label="횟수 변화">{{ signed(country.countDelta) }}</td>
+            <td role="cell" data-label="전체 이벤트 중 A / B">A {{ percent(report.a.countries.find(item => item.code === country.code)?.shareAllEvents ?? 0) }} · B {{ percent(report.b.countries.find(item => item.code === country.code)?.shareAllEvents ?? 0) }}</td>
+            <td role="cell" data-label="전체 점유율 변화">{{ points(country.shareAllEventsDelta) }}</td>
+            <td role="cell" data-label="위치 확인 이벤트 중 A / B">A {{ percent(report.a.countries.find(item => item.code === country.code)?.shareLocatedEvents ?? 0) }} · B {{ percent(report.b.countries.find(item => item.code === country.code)?.shareLocatedEvents ?? 0) }}</td>
+            <td role="cell" data-label="위치 확인 점유율 변화">{{ points(country.shareLocatedEventsDelta) }}</td>
           </tr></tbody></table></div>
         <p v-else class="muted">대표 위치가 확인된 방문 이벤트가 없습니다.</p>
         <nav v-if="report.changes.countries.length > pageSize" class="pager" aria-label="국가 페이지"><button :disabled="countryPage === 0" @click="countryPage--">이전</button><span>{{ countryPage + 1 }} / {{ Math.ceil(report.changes.countries.length / pageSize) }}</span><button :disabled="(countryPage + 1) * pageSize >= report.changes.countries.length" @click="countryPage++">다음</button></nav>
-      </section>
+      </details>
     </template>
   </section>
 </template>
@@ -182,6 +182,7 @@ function compare() {
 .comparison-panel { min-width: 0; padding: 32px 0; border-top: 1px solid var(--border); container-type: inline-size; }
 .panel-heading { margin-bottom: 24px; }
 .panel-heading p, .report-section > p { margin-top: 8px; }
+.report-section > summary { font-size: 20px; font-weight: 600; }
 .compare-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; margin-bottom: 32px; }
 .date-fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; width: 100%; }
 .date-fields label { flex: 1 1 160px; min-width: 0; }
@@ -206,4 +207,15 @@ th:first-child, td:first-child { text-align: left; overflow-wrap: anywhere; whit
 thead { color: var(--muted); }
 .pager { display: flex; gap: 12px; align-items: center; margin-top: 16px; font-variant-numeric: tabular-nums; }
 .small { font-size: 14px; }
+.responsive-table { table-layout: fixed; }
+.responsive-table th, .responsive-table td { white-space: normal; overflow-wrap: anywhere; }
+@container (max-width: 900px) {
+  .table-wrap:has(.responsive-table) { overflow: visible; }
+  .responsive-table, .responsive-table tbody { display: block; }
+  .responsive-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .responsive-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: 16px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+  .responsive-table th, .responsive-table td { padding: 0; border: 0; min-width: 0; text-align: left; }
+  .responsive-table th[scope="row"] { grid-column: 1 / -1; font-size: 16px; }
+  .responsive-table td::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+}
 </style>

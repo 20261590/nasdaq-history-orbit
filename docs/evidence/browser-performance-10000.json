@@ -1,8 +1,8 @@
 {
   "count": 10000,
-  "uploadMs": 308,
+  "uploadMs": 325,
   "markers": 1,
-  "frameMeanMs": 16.616666666741175,
-  "p95FrameMs": 16.799999999999955,
+  "frameMeanMs": 16.591666666666665,
+  "p95FrameMs": 16.700000000000045,
   "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
 }

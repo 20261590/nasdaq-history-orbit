@@ -73,9 +73,13 @@ test('flight pause resume and speed change retain progress without retargeting',
 test('dwell pause at the last stop freezes observation and resumes instead of restarting', async ({ page }) => {
   await openJourney(page, ['seoul', 'tokyo'], 4)
   await start(page)
-  await phase(page, 1, 'DWELLING')
-  await capture(page, 400)
-  await pause(page)
+  await page.getByRole('button', { name: '일시정지', exact: true }).evaluate(async button => {
+    if (!(button instanceof HTMLButtonElement)) throw new TypeError('Playback pause button missing')
+    await window.cameraQA.until(frame =>
+      frame.index === 1 && frame.phase === 'DWELLING' && (frame.dwellMs ?? 0) > 0)
+    button.click()
+  })
+  await page.evaluate(() => window.cameraQA.until(frame => frame.phase === 'PAUSED'))
   const frozen = await assertFrozen(page)
   expect(last(frozen).dwellMs).toBeGreaterThan(0)
   expect(last(frozen).dwellMs).toBeLessThan(2000)

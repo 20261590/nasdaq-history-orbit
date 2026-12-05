@@ -13,6 +13,7 @@ button.primary:hover, .button.primary:hover { background: var(--accent-hover); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 a { color: inherit; text-underline-offset: .2em; }
 input, select, textarea { max-width: 100%; min-height: 44px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; background: var(--bg); color: var(--text); caret-color: var(--accent); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input[type="checkbox"] { min-height: auto; width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
 input[type="range"] { width: 100%; padding: 0; border: 0; accent-color: var(--accent); cursor: pointer; }
 label { font-size: 14px; }
@@ -48,6 +49,8 @@ summary { cursor: pointer; min-height: 44px; padding: 8px 0; }
 .consent-dialog::backdrop { background: rgb(0 0 0 / .78); }
 .consent-dialog > p { margin-bottom: 12px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.consent-dialog .lookup-controls, .consent-dialog .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; }
+.consent-dialog .key-field input { width: 100%; }
 .share-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
 .share-body { min-height: 0; overflow: auto; }
 .share-body > .check { display: flex; }
@@ -77,6 +80,7 @@ summary { cursor: pointer; min-height: 44px; padding: 8px 0; }
   .workspace-nav button { flex: 1; min-height: 44px; }
   .share-dialog { padding: 20px; }
   .consent-dialog { padding: 20px; }
+  .consent-dialog .lookup-controls, .consent-dialog .dialog-actions { flex-direction: column; align-items: stretch; }
   .share-actions > * { flex: 1 1 140px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; } }

@@ -41,10 +41,10 @@ watch([resolved, gap, () => props.mode], () => {
 
 <template>
   <section class="analysis-workbench" aria-label="상세 워크스페이스">
-    <div v-if="mode === 'comparison'" role="tabpanel" aria-label="기간 비교">
+    <div v-if="mode !== 'security'" v-show="mode === 'comparison'" role="tabpanel" aria-label="기간 비교">
       <ComparisonPanel :report="comparison" :selection="selection" :unavailable-reason="resolved.ok ? undefined : '선택 범위에 비교할 기록이 없거나 날짜가 올바르지 않습니다.'" @selection-change="selection = $event" @view-period="emit('view-period', $event)" />
     </div>
-    <div v-if="mode === 'activity'" role="tabpanel" aria-label="활동 패턴">
+    <div v-if="mode !== 'security'" v-show="mode === 'activity'" role="tabpanel" aria-label="활동 패턴">
       <ActivityInsightsPanel :report="activity" :session-gap-minutes="gap" @session-gap-change="gap = $event" />
     </div>
     <div v-if="mode === 'security'" role="tabpanel" aria-label="보안 점검">

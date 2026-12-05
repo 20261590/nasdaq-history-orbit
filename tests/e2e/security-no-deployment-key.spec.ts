@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 const personalKey = 'SYNTHETIC_PERSONAL_SAFE_BROWSING_KEY_742'
 
 test('missing deployment key is explicit and optional personal key remains usable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   const calls: string[] = []
   await page.route('https://safebrowsing.googleapis.com/**', async route => {
     calls.push(route.request().url())
@@ -17,6 +18,7 @@ test('missing deployment key is explicit and optional personal key remains usabl
       { url: 'https://example.com/path', timestamp: '2026-11-10T09:00:00Z' },
     ])),
   })
+  await page.getByRole('button', { name: '나중에', exact: true }).click()
   await page.getByRole('button', { name: '보안', exact: true }).click()
   const panel = page.getByRole('region', { name: 'Google 위험 검사' })
   const start = panel.getByRole('button', { name: '위험 검사', exact: true })
@@ -24,7 +26,7 @@ test('missing deployment key is explicit and optional personal key remains usabl
   await expect(page.getByTestId('safe-browsing-key-status')).toContainText('배포 키 미설정')
   await start.click()
   await expect(page.getByLabel('개인 Safe Browsing API 키', { exact: true })).toBeVisible()
-  const accept = page.getByRole('button', { name: '동의하고 검사', exact: true })
+  const accept = page.getByRole('button', { name: '동의하고 시작', exact: true })
   await expect(accept).toBeDisabled()
   expect(calls).toEqual([])
 

@@ -175,7 +175,7 @@ async function downloadResultPng(): Promise<void> {
   </div>
 
   <div class="share-body" :data-share-status="shareStatus">
-    <p v-if="generating" role="status">압축 링크와 QR·결과 이미지를 생성하고 있습니다...</p>
+    <p v-if="generating" role="status">공유 링크와 이미지를 준비하고 있습니다...</p>
 
     <p v-else-if="errorMessage" role="alert" class="share-alert">
       {{ errorMessage }}
@@ -219,6 +219,8 @@ async function downloadResultPng(): Promise<void> {
           </div>
         </div>
 
+        <p class="small muted">원본 URL과 사이트명은 공유하지 않습니다. 분석 제외 {{ activeSummary.privacy.analysisExcludedCount.toLocaleString() }}건 · 공유 전용 제외 {{ activeSummary.privacy.shareExcludedCount.toLocaleString() }}건 반영.</p>
+        <details class="share-data-details"><summary>공유 데이터 자세히 보기</summary>
         <div class="share-lists">
           <div>
             <h3>추정 국가 분포 (고유 사이트 수)</h3>
@@ -259,6 +261,7 @@ async function downloadResultPng(): Promise<void> {
           공유 전용 제외 {{ activeSummary.privacy.shareExcludedCount.toLocaleString() }}건 적용 (원본 URL·사이트명 미포함).
           활동 수치는 이벤트 수이며 체류시간·생산성·실제 사용시간이 아닙니다.
         </p>
+        </details>
       </section>
 
       <section v-if="artifacts" class="share-exports" aria-label="링크 및 이미지 내보내기">
@@ -299,11 +302,11 @@ async function downloadResultPng(): Promise<void> {
 .share-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .share-alert {
-  color: #f87171;
+  color: var(--error);
 }
 
 .share-notice {
@@ -313,7 +316,9 @@ async function downloadResultPng(): Promise<void> {
 .share-summary {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 12px;
 }
 
 .share-kpi-grid {
@@ -326,9 +331,9 @@ async function downloadResultPng(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 
 .share-lists {
@@ -386,9 +391,9 @@ async function downloadResultPng(): Promise<void> {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 
 .share-qr-img {

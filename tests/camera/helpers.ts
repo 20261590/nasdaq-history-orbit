@@ -57,8 +57,8 @@ export function maximumRate(frames: readonly CameraFrame[]): number {
   for (let i = 1; i < frames.length; i++) {
     const previous = frames[i - 1]
     const current = frames[i]
-    if (previous && current && current.time > previous.time) {
-      rate = Math.max(rate, position(current).distanceTo(position(previous)) / (current.time - previous.time))
+    if (previous && current && current.rafTime > previous.rafTime) {
+      rate = Math.max(rate, position(current).distanceTo(position(previous)) / (current.rafTime - previous.rafTime))
     }
   }
   return rate

@@ -40,6 +40,7 @@ async function openSecurity(page: Page, input: unknown = records) {
   await page.getByTestId('file-upload').setInputFiles({
     name: 'synthetic-reputation.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(input)),
   })
+  await page.getByRole('button', { name: '나중에', exact: true }).click()
   await page.getByRole('button', { name: '보안', exact: true }).click()
   return page.getByRole('region', { name: 'Google 위험 검사' })
 }
@@ -48,7 +49,7 @@ async function allowLookup(page: Page, panel: ReturnType<Page['getByRole']>) {
   await expect(page.getByTestId('safe-browsing-key-status')).toContainText('배포 키 사용 가능')
   await panel.getByRole('button', { name: '위험 검사', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Google 위험 검사' })).toBeVisible()
-  await page.getByRole('button', { name: '동의하고 검사', exact: true }).click()
+  await page.getByRole('button', { name: '동의하고 시작', exact: true }).click()
 }
 async function showResults(panel: ReturnType<Page['getByRole']>) {
   const toggle = panel.getByRole('button', { name: '검사 결과 상세', exact: true })

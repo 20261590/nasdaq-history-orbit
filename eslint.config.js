@@ -4,7 +4,7 @@ import vue from 'eslint-plugin-vue'
 import globals from 'globals'
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'playwright-report/**', 'test-results/**', 'docs/evidence/**'] },
+  { ignores: ['**/._*', 'dist/**', 'node_modules/**', 'playwright-report/**', 'test-results/**', 'docs/evidence/**'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   ...vue.configs['flat/essential'],

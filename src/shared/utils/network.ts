@@ -16,7 +16,7 @@ export function isPublicIp(ip: string): boolean {
 export function publicHostname(input: string): string | null {
   if (!input || /[\s/@?#\\]/u.test(input)) return null
   const literal = input.replace(/^\[|\]$/gu, '')
-  if (ipaddr.isValid(literal)) {
+  if ((literal.includes(':') || /^[0-9]/u.test(literal)) && ipaddr.isValid(literal)) {
     return isPublicIp(literal) ? ipaddr.parse(literal).toString() : null
   }
   if (input.includes(':')) return null
@@ -29,7 +29,7 @@ export function publicHostname(input: string): string | null {
     if (error instanceof TypeError) return null
     throw error
   }
-  if (ipaddr.isValid(hostname)) return isPublicIp(hostname) ? hostname : null
+  if (/^[0-9]/u.test(hostname) && ipaddr.IPv4.isValidFourPartDecimal(hostname)) return isPublicIp(hostname) ? hostname : null
   if (hostname.length > 253 || !hostname.split('.').every(
     (label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u.test(label),
   )) return null

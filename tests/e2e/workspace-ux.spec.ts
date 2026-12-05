@@ -38,14 +38,16 @@ test('external lookups stay gated behind separate accessible consent dialogs', a
     name: 'consent.json', mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify([{ url: 'https://example.com/path', timestamp: '2026-11-10T09:00:00Z' }])),
   })
-  const locationButton = page.getByRole('button', { name: '위치 표시', exact: true })
-  await locationButton.click()
-  const locationDialog = page.getByRole('dialog', { name: '추정 서버 위치' })
+  const locationButton = page.getByRole('button', { name: '위치 설정', exact: true })
+  const locationDialog = page.getByRole('dialog', { name: '사이트 위치 표시' })
   await expect(locationDialog).toBeVisible()
-  await expect(locationDialog).toContainText('외부 위치 서비스를 사용합니다')
+  await expect(locationDialog).toContainText('외부 서비스를 사용합니다')
   await locationDialog.getByText('자세히 보기', { exact: true }).click()
   await expect(locationDialog).toContainText('Google DNS에 hostname')
   expect(external).toEqual([])
+  await page.getByRole('button', { name: '위치 안내 닫기' }).click()
+  await locationButton.click()
+  await expect(locationDialog).toBeVisible()
   await page.getByRole('button', { name: '위치 안내 닫기' }).click()
   await expect(locationButton).toBeFocused()
 

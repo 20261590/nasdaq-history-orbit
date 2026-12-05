@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { Visit } from '../../../shared/types'
+import { loopDialogFocus } from '../../../shared/utils/dialog-focus'
 import type { MaskedSecurityRow } from '../core/security'
 import { deploymentSafeBrowsingApiKey, selectSafeBrowsingApiKey } from '../safe-browsing/api-key'
 import { SafeBrowsingEngine } from '../safe-browsing/engine'
@@ -190,15 +191,16 @@ onUnmounted(() => { alive = false; generation++; engine.clear(); clearTimeout(fr
     </details>
     <button v-if="consent" class="text-action" @click="forget">동의 철회 및 검사 결과 삭제</button>
 
-    <dialog ref="consentDialog" class="consent-dialog" aria-labelledby="safe-consent-title">
+    <dialog ref="consentDialog" class="consent-dialog" aria-labelledby="safe-consent-title" @keydown="loopDialogFocus">
       <div class="dialog-title"><h2 id="safe-consent-title">Google 위험 검사</h2><button aria-label="위험 검사 안내 닫기" @click="consentDialog?.close()">닫기</button></div>
       <p>URL에서 계산한 해시 일부를 Google에 전송해 알려진 위협을 확인합니다.</p>
+      <p class="small muted">전송 정보는 해시 접두사 4바이트입니다. Google은 요청 IP, API 키와 웹 원점도 볼 수 있습니다.</p>
       <details><summary>자세히 보기</summary><div class="detail-copy">
         <p>SHA-256 해시 접두사 4바이트를 전송합니다. 접두사만으로 URL 후보가 좁혀질 수 있으며 Google은 요청 IP, API 키와 웹 원점을 볼 수 있습니다.</p>
         <p>검사 결과는 사이트의 안전을 보증하지 않습니다. 비상업적 이용 조건, 요청량 제한과 캐시 정책이 적용됩니다. 공개 배포 키는 Safe Browsing API와 이 웹 원점으로 제한해야 합니다.</p>
       </div></details>
       <label v-if="!hasDeploymentKey" class="key-field">개인 Safe Browsing API 키<input v-model="personalApiKey" type="password" autocomplete="off" spellcheck="false" maxlength="256"></label>
-      <div class="dialog-actions"><button @click="consentDialog?.close()">취소</button><button class="primary" :disabled="apiKeySelection.source === 'missing'" @click="acceptAndScan">동의하고 검사</button></div>
+      <div class="dialog-actions"><button @click="consentDialog?.close()">취소</button><button class="primary" :disabled="apiKeySelection.source === 'missing'" @click="acceptAndScan">동의하고 시작</button></div>
     </dialog>
   </section>
 </template>
@@ -221,7 +223,6 @@ onUnmounted(() => { alive = false; generation++; engine.clear(); clearTimeout(fr
 .privacy-details { border-top: 1px solid var(--border); }
 .detail-copy { display: grid; gap: 12px; color: var(--muted); font-size: 14px; }
 .key-field { margin-top: 16px; }
-.actions, .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.dialog-actions { justify-content: flex-end; margin-top: 24px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 @media (max-width: 600px) { .reputation-heading { align-items: stretch; flex-direction: column; } .reputation-heading .actions > * { flex: 1; } }
 </style>

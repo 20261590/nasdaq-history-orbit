@@ -44,9 +44,9 @@ function applyGap() {
 
 <template>
   <section class="activity-insights-panel" aria-labelledby="activity-insights-title">
-    <header class="panel-heading"><h2 id="activity-insights-title">활동 패턴</h2>
-      <p class="muted">관찰된 방문 이벤트와 연결만 집계합니다. 주의력, 생산성, 체류시간, 건강 상태를 판단하지 않습니다.</p>
-    </header>
+    <details class="activity-details">
+      <summary id="activity-insights-title">세션과 상세 활동</summary>
+      <p class="small muted">방문 이벤트와 확인된 연결만 집계합니다. 체류시간이나 실제 사용시간이 아닙니다.</p>
     <form class="gap-control" @submit.prevent="applyGap">
       <label>세션 분리 간격 (분)<input v-model="gapInput" type="number" min="1" max="1440" step="1" inputmode="numeric" required></label>
       <button class="primary" type="submit" :disabled="!validGap">세션 기준 적용</button>
@@ -63,14 +63,14 @@ function applyGap() {
         <div><dt>연결을 확인할 수 없는 경계</dt><dd>{{ number(report.unknownGaps) }}건</dd></div>
       </dl>
       <p class="small muted">세션 조각은 {{ number(report.sessionGapMinutes) }}분 기준의 관찰 이벤트 묶음이며 연속 사용 시간이나 체류시간이 아닙니다.</p>
-      <section class="report-section">
-        <h3>UTC 시간대별 이벤트</h3>
+      <details class="report-section">
+        <summary>UTC 시간대별 이벤트</summary>
         <p class="small muted">고유 도메인은 각 날짜·시간 구간의 값을 같은 시각끼리 합한 수입니다. 도메인 전환은 도착 이벤트가 속한 시각에 집계합니다.</p>
         <InsightsBars title="UTC 시간대별 이벤트·고유 도메인·전환" :labels="hours"
           :series="[{ name: '방문 이벤트', values: report.hours }, { name: '시간 구간별 고유 도메인 합', values: hourly.uniqueDomains }, { name: '도메인 전환', values: hourly.switches }]" />
-      </section>
-      <section class="report-section">
-        <h3>요일 × 시간대</h3>
+      </details>
+      <details class="report-section">
+        <summary>요일 × 시간대</summary>
         <p class="small muted">UTC · 각 칸은 방문 이벤트 수입니다. 표를 가로로 스크롤해 모든 시간과 정확한 값을 읽을 수 있습니다.</p>
         <div class="heatmap-wrap" role="region" aria-label="요일과 시간대별 방문 이벤트 표, 가로 스크롤 가능" tabindex="0">
           <table class="heatmap"><thead><tr><th scope="col">요일</th><th v-for="hour in hours" :key="hour" scope="col">{{ hour }}</th></tr></thead>
@@ -81,20 +81,20 @@ function applyGap() {
             </tr></tbody>
           </table>
         </div>
-      </section>
-      <section class="report-section">
-        <h3>관찰된 이벤트 간격</h3>
+      </details>
+      <details class="report-section">
+        <summary>관찰된 이벤트 간격</summary>
         <dl class="quantiles"><div><dt>중앙값</dt><dd>{{ duration(report.gapMedianMs) }}</dd></div><div><dt>90백분위</dt><dd>{{ duration(report.gapP90Ms) }}</dd></div></dl>
         <ul class="gap-list"><li v-for="(count, index) in report.gapBuckets" :key="index"><span>{{ gapLabels[index] }}</span><strong>{{ number(count) }}건</strong></li></ul>
         <p class="small muted">간격은 연결이 확인된 인접 이벤트 사이에서만 계산합니다. 기록 밖의 시간은 추정하지 않습니다.</p>
-      </section>
-      <section class="report-section">
-        <h3>이벤트가 밀집한 시간</h3>
+      </details>
+      <details class="report-section">
+        <summary>이벤트가 밀집한 시간</summary>
         <ol class="detail-list"><li v-for="hour in report.denseHours" :key="hour.startMs"><time :datetime="new Date(hour.startMs).toISOString()">{{ time(hour.startMs) }}</time><strong>{{ number(hour.count) }}건</strong></li></ol>
         <p v-if="!report.denseHours.length" class="muted">관찰된 시간 구간이 없습니다.</p>
-      </section>
-      <section class="report-section">
-        <h3>관찰 세션 조각</h3>
+      </details>
+      <details class="report-section">
+        <summary>관찰 세션 조각</summary>
         <p class="small muted">전체 {{ number(report.sessions.length) }}개 · 한 번에 {{ pageSize }}개 표시 · 경계를 넘는 연결은 조각별 전환 횟수에 포함하지 않습니다.</p>
         <ol class="fragment-list" :start="sessionPage * pageSize + 1">
           <li v-for="session in report.sessions.slice(sessionPage * pageSize, (sessionPage + 1) * pageSize)" :key="session.startOrder">
@@ -104,23 +104,25 @@ function applyGap() {
         </ol>
         <p v-if="!report.sessions.length" class="muted">관찰된 세션 조각이 없습니다.</p>
         <nav v-if="report.sessions.length > pageSize" class="pager" aria-label="세션 조각 페이지"><button :disabled="sessionPage === 0" @click="sessionPage--">이전</button><span>{{ sessionPage + 1 }} / {{ Math.ceil(report.sessions.length / pageSize) }}</span><button :disabled="(sessionPage + 1) * pageSize >= report.sessions.length" @click="sessionPage++">다음</button></nav>
-      </section>
-      <section class="report-section">
-        <h3>반복되는 도메인 전환</h3>
+      </details>
+      <details class="report-section">
+        <summary>반복되는 도메인 전환</summary>
         <p class="small muted">방향이 있는 전환 · 전체 {{ number(report.domainTransitions.length) }}개 · 한 번에 {{ pageSize }}개 표시</p>
         <ol class="detail-list"><li v-for="edge in report.domainTransitions.slice(edgePage * pageSize, (edgePage + 1) * pageSize)" :key="`${edge.from}-${edge.to}`"><span>{{ edge.from }} → {{ edge.to }}</span><strong>{{ number(edge.count) }}건</strong></li></ol>
         <p v-if="!report.domainTransitions.length" class="muted">반복 전환이 관찰되지 않았습니다.</p>
         <nav v-if="report.domainTransitions.length > pageSize" class="pager" aria-label="도메인 전환 페이지"><button :disabled="edgePage === 0" @click="edgePage--">이전</button><span>{{ edgePage + 1 }} / {{ Math.ceil(report.domainTransitions.length / pageSize) }}</span><button :disabled="(edgePage + 1) * pageSize >= report.domainTransitions.length" @click="edgePage++">다음</button></nav>
-      </section>
+      </details>
       <p class="small muted">UTC 00:00–05:59에 관찰된 이벤트 {{ number(report.lateNightEvents) }}건 ({{ (report.lateNightShare * 100).toFixed(1) }}%). 수면, 건강 또는 사용 시간에 관한 결론은 아닙니다.</p>
     </template>
+    </details>
   </section>
 </template>
 
 <style scoped>
-.activity-insights-panel { min-width: 0; padding: 32px 0; border-top: 1px solid var(--border); container-type: inline-size; }
-.panel-heading { margin-bottom: 24px; }
-.panel-heading p, .report-section > p { margin-top: 8px; }
+.activity-insights-panel { min-width: 0; padding: 16px 0; border-top: 1px solid var(--border); container-type: inline-size; }
+.activity-details > summary { font-size: 20px; font-weight: 600; }
+.activity-details > p, .report-section > p { margin-block: 8px 16px; }
+.report-section > summary { font-weight: 600; }
 .gap-control { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; margin-bottom: 32px; }
 .gap-control input { width: 160px; }
 .gap-control p { flex-basis: 100%; }

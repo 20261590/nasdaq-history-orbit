@@ -22,6 +22,7 @@ export function useHistoryOrbit() {
   const fileProgress = ref(0)
   const dragging = ref(false)
   const consent = ref(false)
+  const geoOpen = ref(false)
   const provider = ref<'live' | 'mock'>('live')
   const source = ref<'live' | 'mock'>('live')
   const querying = ref(false)
@@ -54,6 +55,13 @@ export function useHistoryOrbit() {
   let abort: AbortController | undefined
   let generation = 0
   const active = computed(() => visits.value.length > 0)
+  const locationStatus = computed(() => {
+    if (source.value === 'mock') return '예시 위치'
+    if (querying.value) return '위치 조회 중'
+    if (progress.value.completed && !progress.value.resolved) return '위치 조회 실패'
+    if (progress.value.completed) return `위치 확인 ${progress.value.resolved}/${progress.value.total}`
+    return '위치 미조회'
+  })
   const periodVisits = computed(() => filterVisits(analysisVisits.value,
     startDate.value ? Date.parse(`${startDate.value}T00:00:00Z`) : undefined,
     endDate.value ? Date.parse(`${endDate.value}T23:59:59.999Z`) : undefined))
@@ -162,6 +170,11 @@ export function useHistoryOrbit() {
   function reset() {
     generation++
     abort?.abort()
+    abort = undefined
+    reading.value = false
+    fileName.value = ''
+    fileProgress.value = 0
+    geoOpen.value = false
     playing.value = false
     followCamera.value = true
     finished.value = false
@@ -178,8 +191,9 @@ export function useHistoryOrbit() {
     startDate.value = ''
     endDate.value = ''
     cursor.value = 0
-    consent.value = false
     canceled.value = false
+    source.value = 'live'
+    provider.value = 'live'
     shareDialog.value?.close()
     shareOpen.value = false
     engine = new LocationEngine()
@@ -201,6 +215,10 @@ export function useHistoryOrbit() {
       }
       ready.value = false
       focus(25, 110, 2.1)
+      if (!demo) {
+        if (consent.value) void lookup(false)
+        else geoOpen.value = true
+      }
     } catch (reason) {
       error.value = reason instanceof Error ? reason.message : '방문기록을 읽을 수 없습니다.'
     }
@@ -210,25 +228,30 @@ export function useHistoryOrbit() {
     error.value = ''
     if (file.size > 20 * 1024 * 1024) { error.value = '파일 크기 제한은 20 MB입니다.'; return }
     if (!file.name.toLowerCase().endsWith('.json')) { error.value = 'JSON 파일을 선택해 주세요.'; return }
+    reset()
+    const run = generation
     reading.value = true
     fileProgress.value = 0
     try {
       const text = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader()
-        reader.onprogress = event => { if (event.lengthComputable) fileProgress.value = Math.round(event.loaded / event.total * 90) }
+        reader.onprogress = event => { if (run === generation && event.lengthComputable) fileProgress.value = Math.round(event.loaded / event.total * 90) }
         reader.onerror = () => reject(new Error('파일 읽기에 실패했습니다.'))
         reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('파일 형식 오류'))
         reader.readAsText(file)
       })
+      if (run !== generation) return
       fileProgress.value = 95
       await nextTick()
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      if (run !== generation) return
       load(JSON.parse(text))
       fileName.value = file.name
       fileProgress.value = 100
     } catch (reason) {
+      if (run !== generation) return
       error.value = reason instanceof SyntaxError ? '올바른 JSON이 아닙니다. 파일의 구문을 확인해 주세요.' : reason instanceof Error ? reason.message : '파일 읽기 실패'
-    } finally { reading.value = false }
+    } finally { if (run === generation) reading.value = false }
   }
   function chooseFile(event: Event) {
     if (event.target instanceof HTMLInputElement) void readFile(event.target.files?.[0])
@@ -238,7 +261,7 @@ export function useHistoryOrbit() {
     void readFile(event.dataTransfer?.files[0])
   }
   async function lookup(retryFailed = false) {
-    if (querying.value || (provider.value === 'live' && !consent.value)) return
+    if (!active.value || querying.value || (provider.value === 'live' && !consent.value)) return
     source.value = provider.value
     canceled.value = false
     if (provider.value === 'mock') {
@@ -265,7 +288,21 @@ export function useHistoryOrbit() {
       if (run === generation) error.value = reason instanceof Error ? reason.message : '외부 조회에 실패했습니다.'
     } finally { if (run === generation) querying.value = false }
   }
-  function cancelLookup() { canceled.value = true; abort?.abort() }
+  function cancelLookup() {
+    generation++
+    abort?.abort()
+    abort = undefined
+    querying.value = false
+    canceled.value = true
+  }
+  function acceptLocation() {
+    consent.value = true
+    void lookup(false)
+  }
+  function withdrawLocation() {
+    consent.value = false
+    cancelLookup()
+  }
   function togglePlay() {
     if (playing.value) { playing.value = false; return }
     if (!globeAvailable.value || !ready.value) return
@@ -320,5 +357,6 @@ export function useHistoryOrbit() {
     selectedVisits, shareDialog, shareExcluded, shareInput, shareOpen, siteFilter, source, speed,
     startDate, stateLabels, statistics, timeline, timeText, togglePlay, viewAnalytics,
     viewComparisonPeriod, weekdays, cancelLookup, followCamera, seekCamera, selectSite,
+    acceptLocation, geoOpen, locationStatus, withdrawLocation,
   }
 }

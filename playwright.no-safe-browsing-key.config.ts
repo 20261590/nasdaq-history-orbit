@@ -4,7 +4,7 @@ import main from './playwright.config'
 export default defineConfig({
   ...main,
   testMatch: 'security-no-deployment-key.spec.ts',
-  testIgnore: [],
+  testIgnore: ['**/._*'],
   reporter: [['list']],
   use: { ...main.use, baseURL: 'http://127.0.0.1:5174' },
   webServer: {

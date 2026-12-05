@@ -24,12 +24,27 @@ Layout: the top bar owns `탐색 | 분석 | 보안`; the share action remains in
 Sharing uses the implemented native dialog with compressed URL restore, QR PNG and summary PNG. The dialog owns its scroll; it does not introduce a page or serialize raw URLs, IPs or tokens.
 Measured baseline at 1440×1000 was 5,026 px document height and 8,760 px at 390×844. The redesigned 탐색 state is approximately 1,100 px in both conditions without horizontal overflow.
 
+Layout: Analytics - keep summary first and reveal detail on demand -> stack (https://github.com/changeroa/StyleGallery/blob/main/patterns/stacking/stack.md); scroll owner: document; anti-patterns: nested vertical scrolling, duplicated metrics across tabs, remounting a tab to hide it.
+Layout: comparison detail - preserve all values when columns no longer fit -> card-grid (https://github.com/changeroa/StyleGallery/blob/main/patterns/grid-repetition/card-grid.md); scroll owner: document; anti-patterns: separate mobile calculations, unreadably compressed columns, horizontal scrolling of ordinary comparison rows.
+Layout: consent - keep the existing native bounded dialog and readable action cluster; scroll owner: .consent-dialog; anti-patterns: hidden recipients/data at acceptance, a second consent state shared by different services, buttons outside the viewport.
+
 ## 5. Components and screen briefs
 Button: primary cyan, secondary neutral; same dimensions across hover, focus, disabled, pending. Input/select: tonal background, label always visible. Metrics: four-column definition list, two on mobile. Ranking: ordered rows with full-width selectable button and proportional bar. Dialog: native dialog with heading, close action, semantic inputs and bounded scrolling. Progress: native progress plus live text.
 Initial primary action: JSON 선택. Priority: purpose, upload, privacy. Required: drop area, size/formats, demo, no-server statement.
 Analysis primary action: 재생 after location lookup. Priority: globe, current visit, ranking. Required: consent, source label, progress/cancel/retry, periods, camera controls, timeline, all chart distributions, uncertainty.
 Share primary action: 결과 공유. The header and security review open the same implemented dialog. It supports compressed URL creation/restoration, QR PNG, anonymous result PNG and malformed-link handling while excluding raw URL/IP/token data.
 Empty/errors: clear readable error with retry or file action, no fabricated content.
+Analytics refinement primary action: open the existing Patterns or Comparison tab for detail. Priorities: visit/site/location summary, five leading sites, representative hourly activity. Required: all existing ranking and country data, weekday/hour charts, session settings and detail, A/B ranges and all comparison values, filters, uncertainty and exact-value chart alternatives. Secondary lists, filters and technical methodology use native details. Open disclosures survive tab/workspace switching for the current analysis; a new analysis starts a fresh view. Comparison uses one semantic table and the same cells at every width, restyled as labelled rows when its container is at most 900px wide.
+
+| Analytics / consent state | Visible content | Next action | External requests |
+| --- | --- | --- | --- |
+| Overview after local/demo load | Totals, location status, leading sites, hourly chart | Open detail or a tab | None |
+| Detail opened or tab revisited | The same data and retained disclosure choice | Collapse or choose another tab | None |
+| Empty filtered period | Zero counts and explicit no-observed-events state | Change filters | None |
+| Location consent absent | Purpose, Google DNS hostname and GeoJS public-IP disclosure, details and Later/accept actions | Decide whether to allow lookup | None before accept |
+| Location accepted / pending / failed | Existing progress, cancel and explicit retry states | Existing lookup actions | Existing consent-bound DNS/GeoIP only |
+| Safe Browsing consent absent | Purpose, Google hash-prefix disclosure, details and optional key input | Cancel or accept-and-start | None before its own acceptance |
+| Safe Browsing pending / failed / completed | Existing truthful status and result details | Cancel, retry, inspect or withdraw | Existing independently consented prefix lookup only |
 Comparison primary action: 비교하기. Priorities: A/B ranges and scope, observed changes, distributions and site ranks. Required: 7/30/month/custom presets, coverage warnings, all/located country denominators, new/absent sites, neutral A/B globe-period links. Site/country choices apply; globe dates do not erase the independent A/B comparison.
 Activity primary action: 세션 기준 적용. Priorities: observed events/switches/session fragments, time distributions, fragment and repeated-edge detail. Required: adjustable30minute default, hourly unique domains and switches, gap buckets, weekday/hour heatmap, session counts, dense hours, UTC late-night share. No attention, productivity, medical or network-volume claims.
 Security primary action: 공유 전 검토. Priorities: inspected/detected/type counts, masked findings and filters, separately labelled analysis/share exclusions. Required: priority/caution/reference/none, safe site/day/masked preview, reversible per-order choices, pagination and unavailable state. No raw URL values, reveal mode, raw href/title, external scanner, or malicious-site diagnosis.
