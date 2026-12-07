@@ -328,10 +328,10 @@ async function downloadResultPng(): Promise<void> {
 .share-exports { display: flex; flex-direction: column; gap: 12px; }
 .share-url-row { display: flex; gap: 8px; }
 .share-url-row input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
-.share-previews { display: grid; grid-template-columns: minmax(180px, .8fr) minmax(240px, 1.2fr); gap: 12px; }
+.share-previews { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(250px, 1fr); gap: 12px; }
 .share-preview-card { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
 .share-preview-card button { width: 100%; }
-.share-qr-img { width: 168px; height: 168px; padding: 8px; background: #ffffff; border-radius: var(--radius-sm); }
+.share-qr-img { width: 248px; max-width: 100%; height: auto; aspect-ratio: 1; padding: 12px; background: #ffffff; border-radius: var(--radius-sm); image-rendering: pixelated; }
 .share-card-img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .share-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 600px) { .share-previews { grid-template-columns: 1fr; } }
