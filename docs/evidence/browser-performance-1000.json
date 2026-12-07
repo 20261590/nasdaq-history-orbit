@@ -1,8 +1,8 @@
 {
   "count": 1000,
-  "uploadMs": 165,
+  "uploadMs": 313,
   "markers": 1,
-  "frameMeanMs": 16.595000000298022,
-  "p95FrameMs": 16.700000000000045,
-  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+  "frameMeanMs": 62.28,
+  "p95FrameMs": 99.90000000000055,
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
 }

@@ -46,3 +46,4 @@
   .time-jump { flex-wrap: wrap; }
   .time-jump label { min-width: 0; flex: 1; }
 }
+.threat-badge { grid-column: 1 / -1; justify-self: start; padding: 2px 8px; border-radius: 999px; color: #fff; background: #d92d2f; font-size: 12px; font-weight: 600; }

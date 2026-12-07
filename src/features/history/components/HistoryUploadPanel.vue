@@ -6,7 +6,10 @@ const emit = defineEmits<{ file: [file: File | undefined]; demo: [] }>()
 const dragging = ref(false)
 
 function chooseFile(event: Event) {
-  if (event.target instanceof HTMLInputElement) emit('file', event.target.files?.[0])
+  if (!(event.target instanceof HTMLInputElement)) return
+  emit('file', event.target.files?.[0])
+  // Allow choosing the same file again after the upload was cancelled at the consent prompt.
+  event.target.value = ''
 }
 function drop(event: DragEvent) {
   dragging.value = false

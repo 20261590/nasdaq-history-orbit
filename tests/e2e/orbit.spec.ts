@@ -18,6 +18,7 @@ async function upload(page: Page, input: unknown = records) {
   await page.getByTestId('file-upload').setInputFiles({
     name: 'history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(input)),
   })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
 }
 
 async function mockWire(page: Page) {
@@ -134,6 +135,7 @@ test('mobile demo responsive layout preserves chart and placeholder controls', a
   await page.goto('/')
   await page.screenshot({ path: 'docs/evidence/initial-mobile.png', fullPage: true })
   await page.getByRole('button', { name: /예제 데이터로 둘러보기/ }).click()
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await expect(page.getByText('예시 위치', { exact: true })).toBeVisible()
   await expect(page.getByTestId('globe')).not.toHaveAttribute('data-markers', '0')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -152,6 +154,7 @@ test('invalid share fragment and malformed upload fail safely without provider c
   await page.screenshot({ path: 'docs/evidence/error-desktop.png', fullPage: true })
   await page.getByRole('button', { name: '공유 닫기' }).click()
   await page.getByTestId('file-upload').setInputFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{') })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('올바른 JSON')
   expect(requests).toEqual([])
 })

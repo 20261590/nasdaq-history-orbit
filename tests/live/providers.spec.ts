@@ -6,6 +6,7 @@ test('real providers connect uploaded visits to globe and local playback', async
   page.on('response', response => { if (/dns\.google|get\.geojs/.test(response.url())) providers.push({ url: response.url(), status: response.status() }) })
   await page.goto('/')
   await page.getByTestId('file-upload').setInputFiles('tests/fixtures/history.json')
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await expect(page.getByTestId('total-visits')).toHaveText('6회')
   await expect(page.getByRole('dialog', { name: '사이트 위치 표시' })).toBeVisible()
   await page.getByRole('button', { name: '동의하고 시작' }).click()

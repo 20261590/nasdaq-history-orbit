@@ -82,7 +82,7 @@ watch([levelFilter, typeFilter, () => props.report], () => { page.value = 0 })
           <details><summary>제외 설정 안내</summary><p class="small muted">분석에서 제외하면 로컬 분석과 공유에서 모두 제외됩니다. 공유에서만 제외하면 로컬 분석에는 남습니다. 화면에는 가린 URL만 표시합니다.</p></details>
         </div>
       </section>
-      <ThreatPanel :visits="reputationVisits" :masked-rows="report.rows" @summary="threatSummary = $event" />
+      <ThreatPanel @summary="threatSummary = $event" />
     </template>
   </section>
 </template>

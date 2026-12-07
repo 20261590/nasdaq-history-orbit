@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 async function openDemoAnalytics(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: '예제 데이터로 둘러보기' }).click()
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await page.getByRole('button', { name: '분석', exact: true }).click()
 }
 
@@ -77,6 +78,7 @@ test.describe('mobile analytics disclosure', () => {
       name: 'keyboard.json', mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify([{ url: 'https://example.com/path', timestamp: '2026-11-10T09:00:00Z' }])),
     })
+    await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
     const location = page.getByRole('dialog', { name: '사이트 위치 표시' })
     await expect(location).toBeVisible()
     const locationDisclosure = location.locator(':scope > p').filter({ hasText: 'Google DNS' })
@@ -121,6 +123,7 @@ test('comparison cards preserve every value and long domain across responsive wi
       { url: 'https://example.org/other', timestamp: '2026-11-10T11:00:00Z' },
     ])),
   })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await page.getByRole('button', { name: '나중에', exact: true }).click()
   await page.getByRole('button', { name: '분석', exact: true }).click()
   await page.getByRole('tab', { name: '기간 비교', exact: true }).click()

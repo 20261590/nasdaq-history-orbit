@@ -30,6 +30,7 @@ export async function upload(page: Page, records: unknown) {
   await page.getByTestId('file-upload').setInputFiles({
     name: 'integration.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(records)),
   })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
 }
 
 export async function assertPrivateSurfaces(page: Page, captured: readonly string[], extra: readonly string[] = []) {

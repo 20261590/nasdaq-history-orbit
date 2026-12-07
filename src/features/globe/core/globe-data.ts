@@ -8,6 +8,7 @@ export interface Marker {
   readonly radius: number
   readonly color: string
   readonly active?: boolean
+  readonly threat?: boolean
 }
 
 export interface OrbitArc {
@@ -17,7 +18,13 @@ export interface OrbitArc {
   readonly endLng: number
 }
 
-export function makeMarkers(hosts: readonly HostLocation[], sites: readonly SiteStat[], selected: string): Marker[] {
+export const THREAT_COLOR = '#ff4d4f'
+const THREAT_ACTIVE_COLOR = '#ffb3b4'
+
+export function makeMarkers(
+  hosts: readonly HostLocation[], sites: readonly SiteStat[], selected: string,
+  threatDomains: ReadonlySet<string> = new Set(),
+): Marker[] {
   const domainByHost = new Map(sites.flatMap(site => site.hostnames.map(host => [host, site] as const)))
   const groups = new Map<string, { lat: number; lng: number; domains: Set<string>; count: number }>()
   for (const host of hosts) {
@@ -31,12 +38,17 @@ export function makeMarkers(hosts: readonly HostLocation[], sites: readonly Site
       groups.set(key, group)
     }
   }
-  return [...groups.values()].slice(0, 1500).map(group => ({
-    lat: group.lat, lng: group.lng, domains: [...group.domains], count: group.count,
-    radius: Math.min(1.25, 0.3 + Math.log2(group.count + 1) * 0.1),
-    color: group.domains.has(selected) ? '#ffffff' : '#f5d13d',
-    active: group.domains.has(selected),
-  }))
+  return [...groups.values()].slice(0, 1500).map(group => {
+    const active = group.domains.has(selected)
+    // A marker turns red when any site it aggregates matched a known Safe Browsing threat.
+    const threat = [...group.domains].some(domain => threatDomains.has(domain))
+    return {
+      lat: group.lat, lng: group.lng, domains: [...group.domains], count: group.count,
+      radius: Math.min(1.25, 0.3 + Math.log2(group.count + 1) * 0.1),
+      color: threat ? active ? THREAT_ACTIVE_COLOR : THREAT_COLOR : active ? '#ffffff' : '#f5d13d',
+      active, ...(threat ? { threat } : {}),
+    }
+  })
 }
 
 export function makeArcs(visits: readonly Visit[], hosts: readonly HostLocation[]): OrbitArc[] {
@@ -61,6 +73,8 @@ export interface TrailLeg extends OrbitArc {
   readonly startAlt?: number
   readonly endAlt?: number
   readonly void?: boolean
+  /** The leg arrives at a visit that matched a known Safe Browsing threat. */
+  readonly threat?: boolean
 }
 
 /** Where visits with no known location are shown: a point floating above the route. */

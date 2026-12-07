@@ -18,6 +18,7 @@ test('missing deployment key is explicit and optional personal key remains usabl
       { url: 'https://example.com/path', timestamp: '2026-11-10T09:00:00Z' },
     ])),
   })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await page.getByRole('button', { name: '나중에', exact: true }).click()
   await page.getByRole('button', { name: '보안', exact: true }).click()
   const panel = page.getByRole('region', { name: 'Google 위험 검사' })

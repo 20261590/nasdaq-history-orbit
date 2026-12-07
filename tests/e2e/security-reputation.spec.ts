@@ -40,6 +40,7 @@ async function openSecurity(page: Page, input: unknown = records) {
   await page.getByTestId('file-upload').setInputFiles({
     name: 'synthetic-reputation.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(input)),
   })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await page.getByRole('button', { name: '나중에', exact: true }).click()
   await page.getByRole('button', { name: '보안', exact: true }).click()
   return page.getByRole('region', { name: 'Google 위험 검사' })
@@ -111,6 +112,50 @@ test('deployment key needs no personal input while consent gates requests and ex
   }))).toEqual({ local: 0, session: 0, cookies: '', databases: 0 })
   await panel.getByRole('button', { name: '동의 철회 및 검사 결과 삭제' }).click()
   await expect(panel.getByRole('button', { name: '검사 결과 상세' })).toHaveCount(0)
+})
+
+test('consent asked at upload starts the check automatically and flags the current threat visit', async ({ page }) => {
+  const calls = await mockGoogle(page)
+  await page.goto('/')
+  await page.getByTestId('file-upload').setInputFiles({
+    name: 'synthetic-reputation.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(records)),
+  })
+  const prompt = page.getByRole('dialog', { name: 'Google 위험 검사' })
+  await expect(prompt).toBeVisible()
+  await expect(page.getByTestId('total-visits')).toHaveCount(0)
+  expect(calls).toEqual([])
+  await prompt.getByRole('button', { name: '동의하고 시작', exact: true }).click()
+  await page.getByRole('button', { name: '나중에', exact: true }).click()
+  await expect(page.getByTestId('reputation-status')).toHaveText('위협 1건')
+  expect(calls.length).toBeGreaterThan(0)
+  await expect(page.getByTestId('current-domain')).toHaveText('example.com')
+  await expect(page.getByTestId('current-threat')).toHaveText('⚠ 알려진 위협 정보 일치')
+  await page.getByRole('button', { name: '보안', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Google 위험 검사' })
+  await showResults(panel)
+  await expect(panel.locator('[data-reputation-status="KNOWN_THREAT"]')).toHaveCount(1)
+})
+
+test('skipping the upload prompt sends nothing and leaves the check to the security panel', async ({ page }) => {
+  const calls = await mockGoogle(page)
+  const panel = await openSecurity(page)
+  await expect(page.getByTestId('reputation-status')).toHaveText('위험 검사 안 함')
+  await expect(page.getByTestId('current-threat')).toHaveCount(0)
+  expect(calls).toEqual([])
+  await allowLookup(page, panel)
+  await expect(page.getByTestId('reputation-status')).toHaveText('위협 1건')
+})
+
+test('the demo asks for the same Google check consent before loading', async ({ page }) => {
+  const calls = await mockGoogle(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: /예제 데이터로 둘러보기/ }).click()
+  const prompt = page.getByRole('dialog', { name: 'Google 위험 검사' })
+  await expect(prompt).toBeVisible()
+  await expect(page.getByTestId('total-visits')).toHaveCount(0)
+  await prompt.getByRole('button', { name: '동의하고 시작', exact: true }).click()
+  await expect(page.getByTestId('reputation-status')).toHaveText(/위험 검사 중|알려진 위협 없음|위협 \d+건/)
+  await expect.poll(() => calls.length).toBeGreaterThan(0)
 })
 
 test('Google permission failure never appears as a threat miss', async ({ page }) => {

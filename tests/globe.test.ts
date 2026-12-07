@@ -48,6 +48,16 @@ describe('faithful globe connections', () => {
     ], 'c.com')
     expect(markers).toEqual([{ lat: 37, lng: 127, domains: ['a.com', 'c.com'], count: 5, radius: 0.3 + Math.log2(6) * 0.1, color: '#ffffff', active: true }])
   })
+  it('paints markers red when any aggregated site matched a known threat', () => {
+    const colocated = [...hosts, { ...hosts[0], hostname: 'c.com', status: 'resolved' as const, source: 'mock' as const, locations: hosts[0]?.locations ?? [] }]
+    const sites = [
+      { domain: 'a.com', hostnames: ['a.com'], count: 3, share: .6 },
+      { domain: 'c.com', hostnames: ['c.com'], count: 2, share: .4 },
+    ]
+    expect(makeMarkers(colocated, sites, '', new Set(['c.com']))[0]).toMatchObject({ color: '#ff4d4f', threat: true, active: false })
+    expect(makeMarkers(colocated, sites, 'a.com', new Set(['c.com']))[0]).toMatchObject({ color: '#ffb3b4', threat: true, active: true })
+    expect(makeMarkers(colocated, sites, '', new Set(['other.com']))[0]).not.toHaveProperty('threat')
+  })
   it('keeps projected marker size bounded across camera distances and preserves emphasis', () => {
     const normal = { lat: 0, lng: 0, domains: ['a.com'], count: 1, radius: 0.4, color: '#f5d13d', active: false }
     const active = { ...normal, active: true }

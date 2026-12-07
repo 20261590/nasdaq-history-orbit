@@ -5,6 +5,8 @@
 .source-tag { display: inline-flex; align-items: center; gap: 8px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 13px; white-space: nowrap; }
 .source-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
 .source-tag.mock::before { background: var(--warning); }
+.source-tag.threat { border-color: var(--error); }
+.source-tag.threat::before { background: var(--error); }
 .subnav { padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
 .subnav button { min-height: 34px; border: 0; background: transparent; color: var(--muted); }
 .subnav [aria-selected="true"] { background: var(--elevated); color: var(--text); }

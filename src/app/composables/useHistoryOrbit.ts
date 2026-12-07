@@ -5,7 +5,7 @@ import { LocationEngine, createMockHosts, describeLocation } from '../../feature
 import { computeStatistics } from '../../features/analytics'
 import { makeArcs, makeMarkers, playbackGroup, voidPoint } from '../../features/globe'
 import type { CameraCommand, MotionState, MotionStatus, PlaybackGroup, TrailLeg, VoidPoint } from '../../features/globe'
-import { useExclusions } from '../../features/security'
+import { useExclusions, useReputation } from '../../features/security'
 import type { ExclusionChange } from '../../features/security'
 import { buildShareInput } from '../adapters/share-input'
 import type { ComparisonPeriods, DayRange } from '../../features/analytics'
@@ -14,6 +14,11 @@ export function useHistoryOrbit() {
   const earthPreview = `${import.meta.env.BASE_URL}earth-preview.webp`
   const visits = shallowRef<readonly Visit[]>([])
   const { analysisVisits, analysisExcluded, shareExcluded, report: securityReport, change: changeExclusion, shareAllowed } = useExclusions(visits)
+  const reputation = useReputation(analysisVisits, computed(() => securityReport.value.rows))
+  const { threatOrders, threatDomains } = reputation
+  // A chosen file, or the demo, waits here until the Google check consent prompt is answered.
+  const pendingFile = shallowRef<File | 'demo'>()
+  const reputationPromptOpen = ref(false)
   const hosts = shallowRef<readonly HostLocation[]>([])
   const parseInfo = shallowRef<ParseResult>()
   const error = ref('')
@@ -42,7 +47,7 @@ export function useHistoryOrbit() {
   const group = shallowRef<PlaybackGroup>()
   const playbackLocation = shallowRef<GeoLocation>()
   // Playback stops: a known location on the surface, or the void for visits with no location.
-  type Stop = VoidPoint & { readonly void: boolean }
+  type Stop = VoidPoint & { readonly void: boolean; readonly threat?: boolean }
   const previousStop = shallowRef<Stop>()
   const currentStop = shallowRef<Stop>()
   // Recently flown legs, newest first, kept so the route fades out behind the camera.
@@ -88,6 +93,18 @@ export function useHistoryOrbit() {
   const currentGeo = computed(() => cameraCommand.value.kind === 'sequence'
     ? playbackLocation.value : hosts.value.find(host => host.hostname === current.value?.hostname)?.locations[0])
   const currentGeoDisplay = computed(() => currentGeo.value ? describeLocation(currentGeo.value) : undefined)
+  // 'url': this exact visit matched; 'site': another URL on the same site matched.
+  const currentThreat = computed<'url' | 'site' | undefined>(() => !current.value ? undefined
+    : threatOrders.value.has(current.value.order) ? 'url'
+      : threatDomains.value.has(current.value.domain) ? 'site' : undefined)
+  const reputationStatus = computed(() => {
+    const { state, consent, counts } = reputation
+    if (!consent.value) return '위험 검사 안 함'
+    if (state.value.running) return `위험 검사 중 ${state.value.completed}/${reputation.targets.value.length}`
+    if (counts.value.KNOWN_THREAT) return `위협 ${counts.value.KNOWN_THREAT}건`
+    if (state.value.completed) return '알려진 위협 없음'
+    return state.value.failed ? '위험 검사 실패' : '위험 검사 대기'
+  })
   const stateLabels: Readonly<Record<MotionState, string>> = {
     IDLE: '대기', ACCELERATING: '가속', CRUISING: '순항', DECELERATING: '감속',
     DWELLING: '목적지 관찰', PAUSED: '일시정지', MANUAL: '수동 조작',
@@ -96,7 +113,7 @@ export function useHistoryOrbit() {
   const selectedHosts = computed(() => hosts.value.filter(host => selectedSite.value?.hostnames.includes(host.hostname))
     .map(host => ({ ...host, locations: host.locations.map(location => ({ ...location, display: describeLocation(location) })) })))
   const selectedVisits = computed(() => filtered.value.filter(visit => visit.domain === selected.value))
-  const markers = computed(() => makeMarkers(hosts.value, statistics.value.sites, selected.value || current.value?.domain || ''))
+  const markers = computed(() => makeMarkers(hosts.value, statistics.value.sites, selected.value || current.value?.domain || '', threatDomains.value))
   const completeArcs = computed(() => {
     const arcs = makeArcs(filtered.value, hosts.value)
     const step = Math.max(1, Math.ceil(arcs.length / 400))
@@ -112,6 +129,7 @@ export function useHistoryOrbit() {
     return {
       startLat: from.lat, startLng: from.lng, startAlt: from.alt,
       endLat: to.lat, endLng: to.lng, endAlt: to.alt, void: from.void || to.void,
+      ...(to.threat ? { threat: true } : {}),
     }
   })
   // The void stays visible while flying into it and while leaving it.
@@ -154,12 +172,13 @@ export function useHistoryOrbit() {
     group.value = selectedGroup
     cursor.value = selectedGroup.sampleEnd
     const location = locationOf(selectedGroup.representative)
+    const threat = threatDomains.value.has(selectedGroup.representative.domain)
     let stop: Stop | undefined
-    if (location) stop = { lat: location.latitude, lng: location.longitude, alt: 0, void: false }
+    if (location) stop = { lat: location.latitude, lng: location.longitude, alt: 0, void: false, threat }
     else {
       // No location: head for the void between the nearest known places before and after.
       const point = voidPoint(knownLocationNear(index - 1, -1), knownLocationNear(selectedGroup.sampleEnd + 1, 1))
-      if (point) stop = { ...point, void: true }
+      if (point) stop = { ...point, void: true, threat }
     }
     const flown = trail.value
     pastTrails.value = explicit ? [] : flown ? [flown, ...pastTrails.value].slice(0, TRAIL_HISTORY) : pastTrails.value
@@ -271,11 +290,17 @@ export function useHistoryOrbit() {
       error.value = reason instanceof Error ? reason.message : '방문기록을 읽을 수 없습니다.'
     }
   }
-  async function readFile(file?: File) {
+  async function readFile(file?: File, consentAnswered = false) {
     if (!file) return
     error.value = ''
     if (file.size > 20 * 1024 * 1024) { error.value = '파일 크기 제한은 20 MB입니다.'; return }
     if (!file.name.toLowerCase().endsWith('.json')) { error.value = 'JSON 파일을 선택해 주세요.'; return }
+    // Ask for the Google check before anything is read, so the check can start as soon as the history loads.
+    if (!consentAnswered && !reputation.consent.value) {
+      pendingFile.value = file
+      reputationPromptOpen.value = true
+      return
+    }
     reset()
     const run = generation
     reading.value = true
@@ -300,6 +325,27 @@ export function useHistoryOrbit() {
       if (run !== generation) return
       error.value = reason instanceof SyntaxError ? '올바른 JSON이 아닙니다. 파일의 구문을 확인해 주세요.' : reason instanceof Error ? reason.message : '파일 읽기 실패'
     } finally { if (run === generation) reading.value = false }
+  }
+  function answerReputation(accepted: boolean) {
+    const file = pendingFile.value
+    pendingFile.value = undefined
+    reputationPromptOpen.value = false
+    if (accepted) reputation.accept()
+    if (file === 'demo') loadDemo(true)
+    else void readFile(file, true)
+  }
+  // The demo asks for the same Google check consent as an uploaded file.
+  function loadDemo(consentAnswered = false) {
+    if (!consentAnswered && !reputation.consent.value) {
+      pendingFile.value = 'demo'
+      reputationPromptOpen.value = true
+      return
+    }
+    load(createDemoHistory(), true)
+  }
+  function cancelUpload() {
+    pendingFile.value = undefined
+    reputationPromptOpen.value = false
   }
   function chooseFile(event: Event) {
     if (event.target instanceof HTMLInputElement) void readFile(event.target.files?.[0])
@@ -406,5 +452,6 @@ export function useHistoryOrbit() {
     startDate, stateLabels, statistics, timeline, timeText, togglePlay, viewAnalytics,
     viewComparisonPeriod, weekdays, cancelLookup, followCamera, seekCamera, selectSite,
     acceptLocation, geoOpen, locationStatus, withdrawLocation,
+    reputation, reputationPromptOpen, loadDemo, reputationStatus, answerReputation, cancelUpload, currentThreat,
   }
 }

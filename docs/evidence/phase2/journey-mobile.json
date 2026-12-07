@@ -1,6 +1,6 @@
 {
   "mode": "mobile",
-  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
   "visits": 6,
   "sites": 3,
   "markers": 2,

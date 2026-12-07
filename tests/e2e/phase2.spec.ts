@@ -49,8 +49,10 @@ for (const mode of ['desktop', 'mobile'] as const) {
       await expect(page.locator('.earth-preview')).toBeVisible()
       await expect(page.locator('canvas')).toHaveCount(0)
       await page.getByTestId('file-upload').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{') })
+      await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
       await expect(page.getByRole('alert')).toContainText('올바른 JSON')
       await page.getByTestId('file-upload').setInputFiles({ name: 'history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(visits)) })
+      await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
       await expect(page.getByTestId('total-visits')).toHaveText('6회')
       await expect(page.getByTestId('unique-sites')).toHaveText('3개')
       expect(providerRequests).toEqual([])
@@ -104,6 +106,7 @@ for (const mode of ['desktop', 'mobile'] as const) {
 test('epoch zero and empty date periods are displayed accurately', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('file-upload').setInputFiles('tests/fixtures/epoch.json')
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await page.getByRole('button', { name: '나중에', exact: true }).click()
   await page.getByRole('button', { name: '분석', exact: true }).click()
   const analytics = page.locator('.analytics-view')
@@ -123,6 +126,7 @@ test('unplaceable timestamps preserve valid statistics and disclose suppressed p
       { url: 'https://github.com', timestamp: '2026-11-10T01:00:00Z' },
     ])),
   })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await expect(page.getByTestId('total-visits')).toHaveText('2회')
   await expect(page.getByText(/시각을 배치할 수 없는 기록/)).toBeVisible()
   await page.getByText('고급 설정', { exact: true }).click()
@@ -142,6 +146,7 @@ test('capped imports never bridge an omitted tail event in the production globe'
   expect(input.length).toBeLessThan(20 * 1024 * 1024)
   await page.goto('/')
   await page.getByTestId('file-upload').setInputFiles({ name: 'capped.json', mimeType: 'application/json', buffer: input })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await expect(page.getByTestId('total-visits')).toHaveText('100,000회')
   await expect(page.getByText(/처리 상한을 넘어 확인하지 못한 기록/)).toBeVisible()
   await page.getByText('고급 설정', { exact: true }).click()

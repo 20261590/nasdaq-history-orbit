@@ -3,6 +3,7 @@ import { devices, expect, test } from '@playwright/test'
 test('workspace navigation preserves timeline, filters and globe state', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /예제 데이터로 둘러보기/ }).click()
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   const globe = page.getByTestId('globe')
   const slider = page.getByRole('slider', { name: '방문 타임라인' })
   await expect(page.getByRole('combobox', { name: '재생 속도' })).toHaveValue('2')
@@ -38,6 +39,7 @@ test('external lookups stay gated behind separate accessible consent dialogs', a
     name: 'consent.json', mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify([{ url: 'https://example.com/path', timestamp: '2026-11-10T09:00:00Z' }])),
   })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   const locationButton = page.getByRole('button', { name: '위치 설정', exact: true })
   const locationDialog = page.getByRole('dialog', { name: '사이트 위치 표시' })
   await expect(locationDialog).toBeVisible()
@@ -75,6 +77,7 @@ test.describe('mobile high-density workspace', () => {
   test('avoids horizontal overflow and keeps primary controls touch sized', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('button', { name: /예제 데이터로 둘러보기/ }).click()
+    await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     for (const control of ['탐색', '분석', '보안', '결과 공유']) {
       const box = await page.getByRole('button', { name: control, exact: true }).first().boundingBox()

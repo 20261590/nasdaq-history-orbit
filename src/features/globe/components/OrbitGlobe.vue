@@ -7,7 +7,7 @@ import {
 } from 'three'
 import ThreeGlobe from 'three-globe'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { legAngle, trailPoints } from '../core/globe-data'
+import { legAngle, THREAT_COLOR, trailPoints } from '../core/globe-data'
 import { paintBlackHole } from '../core/black-hole'
 import type { Marker, OrbitArc, TrailLeg, VoidPoint } from '../core/globe-data'
 import { projectMarkerRadius } from '../core/marker-scale'
@@ -74,7 +74,7 @@ let historyPaths: TrailPath[] = []
 function rebuildHistory() {
   historyPaths = (props.pastTrails ?? []).slice(0, HISTORY_ALPHA.length).map((leg, index) => {
     const dots = dotsFor(leg)
-    const rgb = leg.void ? '182, 156, 255' : '245, 209, 61'
+    const rgb = leg.threat ? '255, 77, 79' : leg.void ? '182, 156, 255' : '245, 209, 61'
     return { points: trailPoints(leg, 1), color: `rgba(${rgb}, ${HISTORY_ALPHA[index]})`, dash: 0.55 / dots, gap: 0.45 / dots }
   })
 }
@@ -122,7 +122,7 @@ function drawTrail(progress: number) {
   const points = trailPoints(props.trail, step)
   // Keep dots the same size on screen as the line grows: dash sizes are fractions of the drawn path.
   const dots = dotsFor(props.trail)
-  const color = props.trail.void ? VOID_TRAIL_COLOR : TRAIL_COLOR
+  const color = props.trail.threat ? THREAT_COLOR : props.trail.void ? VOID_TRAIL_COLOR : TRAIL_COLOR
   globe.pathsData([...historyPaths, { points, color, dash: 0.55 / dots / step, gap: 0.45 / dots / step }])
   arrowMaterial.color.set(color)
   const head = points[points.length - 1]

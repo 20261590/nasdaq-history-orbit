@@ -1,30 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
-import type { Visit } from '../../../shared/types'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { loopDialogFocus } from '../../../shared/utils/dialog-focus'
-import type { MaskedSecurityRow } from '../core/security'
-import { deploymentSafeBrowsingApiKey, selectSafeBrowsingApiKey } from '../safe-browsing/api-key'
-import { SafeBrowsingEngine } from '../safe-browsing/engine'
-import { SafeBrowsingError } from '../safe-browsing/types'
-import type { FailureCode, ReputationResult, ReputationStatus, ThreatType } from '../safe-browsing/types'
+import { failureLabels, reputationKey } from '../composables/useReputation'
+import type { Reputation } from '../composables/useReputation'
+import type { FailureCode, ReputationStatus, ThreatType } from '../safe-browsing/types'
 
-const props = defineProps<{ visits: readonly Visit[]; maskedRows: readonly MaskedSecurityRow[] }>()
 const emit = defineEmits<{
   summary: [value: { targets: number; completed: number; threats: number; failed: number; unchecked: number }]
 }>()
-const engine = new SafeBrowsingEngine()
-const state = shallowRef(engine.snapshot())
-const personalApiKey = ref('')
-const consent = ref(false)
+const injected = inject(reputationKey)
+if (!injected) throw new Error('ThreatPanel requires a provided reputation state.')
+const reputation: Reputation = injected
+const { state, personalApiKey, consent, message, hasDeploymentKey, targets, rows, counts, apiKeySelection } = reputation
 const consentDialog = ref<HTMLDialogElement>()
 const detailsOpen = ref(false)
 const page = ref(0)
 const statusFilter = ref<ReputationStatus | ''>('')
-const message = ref('')
 const pageSize = 12
-let generation = 0
-let alive = true
-let freshnessTimer: ReturnType<typeof setTimeout> | undefined
 const labels: Readonly<Record<ReputationStatus, string>> = {
   KNOWN_THREAT: '알려진 위협 정보 일치', NO_KNOWN_THREAT: '알려진 위협 미발견',
   NOT_CHECKED: '미검사', CHECK_FAILED: '검사 실패', STALE: '재검사 필요',
@@ -33,40 +25,6 @@ const threatLabels: Readonly<Record<ThreatType, string>> = {
   MALWARE: '악성코드', SOCIAL_ENGINEERING: '피싱·사회공학',
   UNWANTED_SOFTWARE: '원치 않는 소프트웨어', POTENTIALLY_HARMFUL_APPLICATION: '유해할 수 있는 앱',
 }
-const failureLabels: Readonly<Record<FailureCode, string>> = {
-  BAD_REQUEST: '요청 형식이 Google Safe Browsing v5 명세와 맞지 않습니다.',
-  UNAUTHENTICATED: 'API 키 인증에 실패했습니다. 키가 유효한지 확인해 주세요.',
-  FORBIDDEN: 'API 사용 설정·웹사이트 제한·Safe Browsing API 권한을 확인해 주세요.',
-  RATE_LIMITED: 'Google 호출 한도를 초과했습니다. 잠시 후 다시 검사해 주세요.',
-  SERVER_ERROR: 'Google Safe Browsing 서비스가 요청을 처리하지 못했습니다.',
-  TIMEOUT: 'Google 응답 시간이 초과되었습니다.', NETWORK: '네트워크·CORS·CSP 설정을 확인해 주세요.',
-  INVALID_RESPONSE: 'Google 응답을 검증하지 못했습니다.', INVALID_URL: 'URL 해시 표현을 만들지 못했습니다.',
-  CANCELLED: '검사가 중단되었습니다.', REQUEST_LIMIT: '이번 검사의 요청 상한에 도달했습니다.',
-  CONSENT_REQUIRED: '외부 조회 동의가 필요합니다.', KEY_REQUIRED: '개인 API 키가 필요합니다.',
-}
-const targets = computed(() => {
-  const masks = new Map(props.maskedRows.map(row => [row.order, row]))
-  const seen = new Set<string>()
-  return props.visits.flatMap(visit => {
-    const mask = masks.get(visit.order)
-    if (!visit.url || !mask || seen.has(visit.url)) return []
-    seen.add(visit.url)
-    return [{ id: `record-${visit.order}`, url: visit.url, maskedUrl: mask.maskedUrl, siteLabel: mask.siteLabel }]
-  })
-})
-const rows = computed(() => {
-  const results = new Map(state.value.results.map(result => [result.id, result]))
-  return targets.value.map(({ id, maskedUrl, siteLabel }) => ({
-    id, maskedUrl, siteLabel,
-    result: results.get(id) ?? { id, status: 'NOT_CHECKED', threats: [], checkedAt: null,
-      expiresAt: null, error: null, httpStatus: null } satisfies ReputationResult,
-  }))
-})
-const counts = computed(() => {
-  const result: Record<ReputationStatus, number> = { KNOWN_THREAT: 0, NO_KNOWN_THREAT: 0, NOT_CHECKED: 0, CHECK_FAILED: 0, STALE: 0 }
-  for (const row of rows.value) result[row.result.status]++
-  return result
-})
 const summary = computed(() => ({
   targets: targets.value.length, completed: state.value.completed, threats: counts.value.KNOWN_THREAT,
   failed: state.value.failed, unchecked: state.value.unchecked,
@@ -78,60 +36,19 @@ const failureSummary = computed(() => Object.entries(state.value.failureCounts)
 const wholeServiceFailure = computed(() => !state.value.running && state.value.requests > 0
   && state.value.completed === 0 && state.value.failed > 0)
 const filtered = computed(() => rows.value.filter(row => !statusFilter.value || row.result.status === statusFilter.value))
-const apiKeySelection = computed(() => selectSafeBrowsingApiKey(deploymentSafeBrowsingApiKey, personalApiKey.value))
-const hasDeploymentKey = deploymentSafeBrowsingApiKey.length > 0
-const canScan = computed(() => consent.value && apiKeySelection.value.source !== 'missing'
-  && targets.value.length > 0 && !state.value.running)
 const dateText = (time: number | null) => time === null ? '검사 기록 없음' : new Date(time).toISOString().replace('T', ' ').replace('Z', ' UTC')
-function refresh() {
-  clearTimeout(freshnessTimer)
-  state.value = engine.snapshot()
-  const deadline = state.value.results.reduce((earliest, row) =>
-    row.status === 'KNOWN_THREAT' || row.status === 'NO_KNOWN_THREAT'
-      ? Math.min(earliest, row.expiresAt ?? 0, (row.checkedAt ?? 0) + 30 * 60_000) : earliest, Infinity)
-  if (Number.isFinite(deadline)) freshnessTimer = setTimeout(refresh, Math.max(1, deadline - Date.now()))
-}
-function clearResults() {
-  generation++
-  engine.clear()
-  message.value = ''
-  page.value = 0
-  refresh()
-}
-function cancel() { engine.cancel(); refresh() }
-function forget() { clearResults(); personalApiKey.value = ''; consent.value = false }
 function requestScan(forceRefresh = false) {
   if (!consent.value) { consentDialog.value?.showModal(); return }
-  void scan(forceRefresh)
+  void reputation.scan(forceRefresh)
 }
 async function acceptAndScan() {
-  consent.value = true
+  reputation.accept()
   consentDialog.value?.close()
   await nextTick()
-  await scan(false)
+  await reputation.scan(false)
 }
-async function scan(forceRefresh = false) {
-  if (!canScan.value) return
-  const run = ++generation
-  message.value = ''
-  try {
-    await engine.scan(targets.value.map(({ id, url }) => ({ id, url })), {
-      apiKey: apiKeySelection.value.key, consent: consent.value, forceRefresh,
-      onUpdate: () => { if (alive && run === generation) refresh() },
-    })
-    if (alive && run === generation) refresh()
-  } catch (error) {
-    if (!(error instanceof Error)) throw error
-    if (alive && run === generation) {
-      message.value = error instanceof SafeBrowsingError ? failureLabels[error.code] : '검사를 완료하지 못했습니다.'
-      refresh()
-    }
-  }
-}
-watch([() => props.visits, () => props.maskedRows, personalApiKey], clearResults, { flush: 'sync' })
-watch(consent, value => { if (!value) clearResults() })
-watch(statusFilter, () => { page.value = 0 })
-onUnmounted(() => { alive = false; generation++; engine.clear(); clearTimeout(freshnessTimer); personalApiKey.value = '' })
+function forget() { reputation.forget(); page.value = 0 }
+watch([statusFilter, targets], () => { page.value = 0 })
 </script>
 
 <template>
@@ -141,7 +58,7 @@ onUnmounted(() => { alive = false; generation++; engine.clear(); clearTimeout(fr
       <div class="actions">
         <button class="primary" :disabled="state.running || !targets.length" @click="requestScan(false)">{{ state.running ? '검사 중' : '위험 검사' }}</button>
         <button v-if="consent && state.results.length" :disabled="state.running" @click="requestScan(true)">재검사</button>
-        <button v-if="state.running" @click="cancel">중단</button>
+        <button v-if="state.running" @click="reputation.cancel()">중단</button>
       </div>
     </header>
 

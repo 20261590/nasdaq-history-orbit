@@ -13,6 +13,7 @@ for (const size of [100, 1000, 10_000]) {
     await page.getByTestId('file-upload').setInputFiles({
       name: 'scale.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(input)),
     })
+    await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
     await expect(page.getByTestId('total-visits')).toHaveText(`${size.toLocaleString('ko-KR')}회`)
     const uploadMs = Date.now() - start
     await page.getByText('고급 설정', { exact: true }).click()

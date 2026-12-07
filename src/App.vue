@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, provide, ref, watch } from 'vue'
 import { HistoryUploadPanel } from './features/history'
 import { GeolocationPanel } from './features/geolocation'
 import { SharePanel } from './features/share'
+import { reputationKey } from './features/security'
 import { useHistoryOrbit } from './app/composables/useHistoryOrbit'
 import type { DayRange } from './features/analytics'
 import { loopDialogFocus } from './shared/utils/dialog-focus'
@@ -16,17 +17,20 @@ const ActivityChart = defineAsyncComponent(() => import('./features/analytics').
 const AnalysisWorkbench = defineAsyncComponent(() => import('./app/components/AnalysisWorkbench.vue'))
 const {
   active, analysisExcluded, analysisVisits, allTrails, arcs, baseStats, cameraCommand, canceled,
-  comparisonAnalytics, completed, consent, country, createDemoHistory, current,
+  comparisonAnalytics, completed, consent, country, current,
   currentGeo, currentGeoDisplay, cursor, dateText, dismissError, earthPreview,
   endDate, error, excludeRecord, fileName, fileProgress, filtered, focus, followCamera,
-  globeAvailable, group, hosts, hours, integrationConfiguration, jump, jumpTime, light, load,
+  globeAvailable, group, hosts, hours, integrationConfiguration, jump, jumpTime, light,
   lookup, manualCamera, markers, motion, motionStatus, number, openShare, parseInfo, playing, readFile,
   progress, provider, querying, ready, reading, reset, rotate, securityReport, selected,
   selectedHosts, selectedSite, selectedVisits, shareDialog, shareExcluded, shareInput, shareOpen,
   siteFilter, source, speed, startDate, stateLabels, statistics, timeline, timeText, togglePlay,
   viewAnalytics, viewComparisonPeriod, weekdays, cancelLookup, seekCamera, selectSite,
   acceptLocation, geoOpen, locationStatus, withdrawLocation, trail, activeVoid, pastTrails,
+  reputation, reputationPromptOpen, loadDemo, reputationStatus, answerReputation, cancelUpload, currentThreat,
 } = useHistoryOrbit()
+provide(reputationKey, reputation)
+const { personalApiKey: reputationKeyInput, hasDeploymentKey: reputationDeploymentKey, apiKeySelection: reputationKeySelection } = reputation
 
 const workspaceLabels: Record<Workspace, string> = { explore: '탐색', analytics: '분석', security: '보안' }
 const analyticsLabels: Record<AnalyticsView, string> = { overview: '개요', patterns: '패턴', comparison: '기간 비교' }
@@ -37,6 +41,7 @@ const wideLayout = () => typeof matchMedia === 'function' && matchMedia('(min-wi
 const sideOpen = ref(wideLayout())
 const analyticsView = ref<AnalyticsView>('overview')
 const geoDialog = ref<HTMLDialogElement>()
+const reputationDialog = ref<HTMLDialogElement>()
 const locationButton = ref<HTMLButtonElement>()
 const peakHour = computed(() => statistics.value.total
   ? hours[statistics.value.hours.indexOf(Math.max(...statistics.value.hours))] : null)
@@ -64,6 +69,10 @@ watch(active, value => {
   if (!value) workspace.value = 'explore'
   sideOpen.value = value && wideLayout()
 })
+watch(reputationPromptOpen, value => {
+  if (value) reputationDialog.value?.showModal()
+  else reputationDialog.value?.close()
+}, { flush: 'post' })
 watch(geoOpen, value => {
   if (value) geoDialog.value?.showModal()
   else geoDialog.value?.close()
@@ -95,7 +104,7 @@ watch(geoOpen, value => {
         <span class="file-chip" :title="fileName">{{ fileName }}</span>
       </div>
       <div v-if="error" class="notice error" role="alert"><span>{{ error }}</span><button @click="dismissError">닫기</button></div>
-      <HistoryUploadPanel v-if="!active" :reading="reading" :file-progress="fileProgress" :earth-preview="earthPreview" @file="readFile" @demo="load(createDemoHistory(), true)" />
+      <HistoryUploadPanel v-if="!active" :reading="reading" :file-progress="fileProgress" :earth-preview="earthPreview" @file="readFile" @demo="loadDemo()" />
 
       <template v-else>
         <section v-show="workspace === 'explore'" class="workspace-view explore-view" aria-labelledby="explore-title">
@@ -103,6 +112,7 @@ watch(geoOpen, value => {
             <div><h1 id="explore-title">나의 웹 궤도</h1><p class="muted small">{{ fileName }} · {{ number(statistics.total) }}회 · {{ number(statistics.uniqueSites) }}개 사이트</p></div>
             <div class="workspace-actions">
               <span class="source-tag" :class="{ mock: source === 'mock' }" role="status">{{ locationStatus }}</span>
+              <span class="source-tag" :class="{ threat: reputation.counts.value.KNOWN_THREAT > 0 }" data-testid="reputation-status" role="status">{{ reputationStatus }}</span>
               <button ref="locationButton" @click="geoOpen = true">위치 설정</button>
               <button :aria-expanded="sideOpen && explorePanel === 'filters'" @click="openPanel('filters')">필터</button>
               <button :aria-expanded="sideOpen && explorePanel === 'sites'" @click="openPanel('sites')">사이트</button>
@@ -123,6 +133,7 @@ watch(geoOpen, value => {
                 <button v-if="currentGeoDisplay" class="location-summary" :title="currentGeoDisplay.detail" @click="openPanel('info')">{{ currentGeoDisplay.label }}<span v-if="currentGeo?.country"> · {{ currentGeo.country }}</span></button>
                 <span v-else-if="current" class="small warning">{{ activeVoid && playing ? '위치 미확인 · 보이드로 이동' : '위치 미확인' }}</span>
                 <span v-if="group && group.count > 1" class="small muted">연속 {{ number(group.count) }}회</span>
+                <span v-if="currentThreat" class="threat-badge" data-testid="current-threat" role="status">⚠ {{ currentThreat === 'url' ? '알려진 위협 정보 일치' : '위협 정보가 있는 사이트' }}</span>
                 </div>
               </div>
               <div class="timeline">
@@ -178,6 +189,18 @@ watch(geoOpen, value => {
     </main>
     <footer v-if="!active" class="page-footer"><span>HISTORY ORBIT</span><span>내 기록은 내 기기에. 내 궤도는 내 선택으로.</span></footer>
   </div>
+
+  <dialog ref="reputationDialog" class="consent-dialog" aria-labelledby="upload-reputation-title" @keydown="loopDialogFocus" @close="cancelUpload">
+    <div class="dialog-title"><h2 id="upload-reputation-title">Google 위험 검사</h2><button aria-label="업로드 취소" @click="cancelUpload">닫기</button></div>
+    <p>방문기록을 불러오면서 알려진 위협 사이트를 함께 확인할까요? 위협으로 확인된 사이트는 재생 중 지구본에 빨간색으로 표시됩니다.</p>
+    <p class="small muted">URL에서 계산한 해시 일부(SHA-256 접두사 4바이트)만 Google에 전송합니다. Google은 요청 IP, API 키와 웹 원점도 볼 수 있습니다.</p>
+    <details><summary>자세히 보기</summary><div class="detail-copy">
+      <p>접두사만으로 URL 후보가 좁혀질 수 있습니다. 검사 결과는 사이트의 안전이나 악성 여부를 보증하지 않으며 비상업적 이용 조건, 요청량 제한과 캐시 정책이 적용됩니다.</p>
+      <p>건너뛰어도 나중에 보안 화면에서 검사할 수 있습니다. 동의는 새로고침하면 해제됩니다. <a href="https://developers.google.com/safe-browsing/v4/advisory" target="_blank" rel="noopener noreferrer">Advisory provided by Google</a></p>
+    </div></details>
+    <label v-if="!reputationDeploymentKey && reputationPromptOpen" class="key-field">개인 Safe Browsing API 키<input v-model="reputationKeyInput" type="password" autocomplete="off" spellcheck="false" maxlength="256"></label>
+    <div class="dialog-actions"><button @click="answerReputation(false)">검사 없이 계속</button><button class="primary" :disabled="reputationKeySelection.source === 'missing'" @click="answerReputation(true)">동의하고 시작</button></div>
+  </dialog>
 
   <dialog ref="geoDialog" class="consent-dialog" aria-labelledby="geo-consent-title" @keydown="loopDialogFocus" @close="geoOpen = false; locationButton?.focus()">
     <div class="dialog-title"><h2 id="geo-consent-title">사이트 위치 표시</h2><button aria-label="위치 안내 닫기" @click="geoOpen = false">닫기</button></div>

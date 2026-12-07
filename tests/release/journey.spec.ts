@@ -35,6 +35,7 @@ test('supported files globe and timeline work at root and subpath under release 
   await page.goto('/')
   await expect(page.locator('.earth-preview')).toBeVisible()
   await page.getByTestId('file-upload').setInputFiles('tests/fixtures/takeout-rc.json')
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await expect(page.getByTestId('total-visits')).toHaveText('6회')
   await expect(page.getByTestId('unique-sites')).toHaveText('3개')
   expect(requests).toEqual([])
@@ -65,6 +66,7 @@ test('supported files globe and timeline work at root and subpath under release 
   await page.goto(`${baseURL}/history-orbit`)
   expect(new URL(page.url()).pathname).toBe('/history-orbit/')
   await page.getByTestId('file-upload').setInputFiles('tests/fixtures/takeout-rc.json')
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await expect(page.getByTestId('total-visits')).toHaveText('6회')
   expect(requests.length).toBe(beforeSubpath)
   await expect(page.getByRole('dialog', { name: '사이트 위치 표시' })).toBeVisible()
@@ -79,6 +81,7 @@ test('supported files globe and timeline work at root and subpath under release 
       { url: 'https://www.naver.com', timestamp: 1767574800000 },
     ])),
   })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await expect(page.getByTestId('total-visits')).toHaveText('2회')
   const violations: unknown = await page.evaluate(() => Reflect.get(window, '__rcCsp'))
   await writeFile(`docs/evidence/rc/journey-${info.project.name}.json`, JSON.stringify({

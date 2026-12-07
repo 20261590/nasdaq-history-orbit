@@ -8,6 +8,7 @@ async function upload(page: Page, records: unknown = historyFor('example.com')) 
   await page.getByTestId('file-upload').setInputFiles({
     name: 'history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(records)),
   })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
 }
 
 async function wire(page: Page) {
@@ -177,6 +178,7 @@ test('invalid and empty uploads do not request consent', async ({ page }) => {
   await page.getByTestId('file-upload').setInputFiles({
     name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{broken'),
   })
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('올바른 JSON이 아닙니다')
   await expect(consentDialog(page)).not.toBeVisible()
   expect(requests).toEqual([])
@@ -186,6 +188,7 @@ test('demo uses local MOCK without a consent dialog or external requests', async
   const requests = await wire(page)
   await page.goto('/')
   await page.getByRole('button', { name: /예제 데이터로 둘러보기/ }).click()
+  await page.getByRole('button', { name: '검사 없이 계속', exact: true }).click()
   await expect(page.getByTestId('globe')).not.toHaveAttribute('data-markers', '0')
   await expect(consentDialog(page)).not.toBeVisible()
   await expect(page.getByText('예시 위치', { exact: true })).toBeVisible()
