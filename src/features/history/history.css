@@ -17,7 +17,7 @@
 .welcome-orbit { height: 640px; position: relative; min-width: 0; }
 .welcome-orbit .globe-canvas { height: 100%; }
 .earth-preview { width: 100%; height: 100%; object-fit: contain; display: block; }
-.orbit-caption { position: absolute; inset: auto 0 40px; color: #a5b8d0; text-align: center; font-size: 14px; }
+.orbit-caption { position: absolute; inset: auto 0 40px; color: var(--muted); text-align: center; font-size: 14px; }
 .page-footer { display: flex; justify-content: space-between; gap: 24px; padding: 24px 0; color: var(--muted); font-size: 12px; border-top: 1px solid var(--border); }
 .page-footer span:first-child { letter-spacing: .12em; }
 @media (max-width: 1100px) {
