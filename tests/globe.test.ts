@@ -46,10 +46,10 @@ describe('faithful globe connections', () => {
       { domain: 'a.com', hostnames: ['a.com'], count: 3, share: .6 },
       { domain: 'c.com', hostnames: ['c.com'], count: 2, share: .4 },
     ], 'c.com')
-    expect(markers).toEqual([{ lat: 37, lng: 127, domains: ['a.com', 'c.com'], count: 5, radius: 0.3 + Math.log2(6) * 0.1, color: '#f5cb82', active: true }])
+    expect(markers).toEqual([{ lat: 37, lng: 127, domains: ['a.com', 'c.com'], count: 5, radius: 0.3 + Math.log2(6) * 0.1, color: '#ffffff', active: true }])
   })
   it('keeps projected marker size bounded across camera distances and preserves emphasis', () => {
-    const normal = { lat: 0, lng: 0, domains: ['a.com'], count: 1, radius: 0.4, color: '#63dbd4', active: false }
+    const normal = { lat: 0, lng: 0, domains: ['a.com'], count: 1, radius: 0.4, color: '#f5d13d', active: false }
     const active = { ...normal, active: true }
     const near = projectMarkerRadius(normal, 140, 100, 600, 40)
     const far = projectMarkerRadius(normal, 330, 100, 600, 40)

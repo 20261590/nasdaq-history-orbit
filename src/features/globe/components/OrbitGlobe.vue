@@ -203,7 +203,7 @@ onMounted(() => {
     return
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-  renderer.setClearColor(new Color('#080e18'))
+  renderer.setClearColor(new Color('#0b0b0c'))
   renderer.domElement.setAttribute('aria-label', '방문 사이트의 추정 IP 위치를 보여 주는 3D 지구본. 드래그로 회전하고 스크롤로 확대합니다.')
   renderer.domElement.setAttribute('role', 'img')
   root.value.append(renderer.domElement)
@@ -222,7 +222,7 @@ onMounted(() => {
     .atmosphereColor('#438ca8').atmosphereAltitude(0.14)
     .pointLat('lat').pointLng('lng').pointColor('color').pointRadius('radius')
     .pointAltitude(0.015).pointResolution(10).pointsMerge(true).pointsTransitionDuration(0)
-    .arcColor(() => '#63dbd4').arcAltitudeAutoScale(0.35).arcStroke(0.45)
+    .arcColor(() => '#f5d13d').arcAltitudeAutoScale(0.35).arcStroke(0.45)
     .arcDashLength(0.45).arcDashGap(0.25).arcsTransitionDuration(0)
   globe.globeMaterial(new MeshPhongMaterial({ color: '#8daecb', shininess: 6 }))
   scene.add(globe, new AmbientLight(0xffffff, 2))

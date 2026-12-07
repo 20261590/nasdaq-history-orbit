@@ -88,13 +88,13 @@ watch([levelFilter, typeFilter, () => props.report], () => { page.value = 0 })
 </template>
 
 <style scoped>
-.security-panel { min-width: 0; padding-block: 32px 64px; }
+.security-panel { min-width: 0; padding-block: 22px 64px; }
 .security-heading, .section-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .security-heading p, .section-row p { margin-top: 4px; }
-.security-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 32px 0; background: var(--border); border-block: 1px solid var(--border); }
-.security-overview div { padding: 18px 20px; background: var(--bg); }
-.security-overview dt, .local-metrics dt { color: var(--muted); font-size: 14px; }
-.security-overview dd { margin: 4px 0 0; font-size: 24px; font-variant-numeric: tabular-nums; }
+.security-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 24px 0 28px; }
+.security-overview div { padding: 18px 20px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.security-overview dt, .local-metrics dt { color: var(--muted); font-size: 13px; }
+.security-overview dd { margin: 6px 0 0; font-size: 28px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .local-review { padding-block: 24px; border-top: 1px solid var(--border); }
 .local-details { display: grid; gap: 20px; margin-top: 24px; }
 .local-metrics { display: flex; flex-wrap: wrap; gap: 24px 48px; }

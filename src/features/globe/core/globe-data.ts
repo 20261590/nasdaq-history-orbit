@@ -34,7 +34,7 @@ export function makeMarkers(hosts: readonly HostLocation[], sites: readonly Site
   return [...groups.values()].slice(0, 1500).map(group => ({
     lat: group.lat, lng: group.lng, domains: [...group.domains], count: group.count,
     radius: Math.min(1.25, 0.3 + Math.log2(group.count + 1) * 0.1),
-    color: group.domains.has(selected) ? '#f5cb82' : '#63dbd4',
+    color: group.domains.has(selected) ? '#ffffff' : '#f5d13d',
     active: group.domains.has(selected),
   }))
 }

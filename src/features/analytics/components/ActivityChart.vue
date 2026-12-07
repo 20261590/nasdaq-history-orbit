@@ -28,7 +28,7 @@ function update() {
     },
     xAxis: { type: 'category', data: props.labels, axisLabel: { color: muted, fontSize: 12, hideOverlap: true }, axisLine: { lineStyle: { color: border } }, axisTick: { show: false } },
     yAxis: { type: 'value', minInterval: 1, axisLabel: { color: muted, fontSize: 12 }, splitLine: { lineStyle: { color: border } } },
-    series: [{ type: 'bar', data: props.values, itemStyle: { color: styles.getPropertyValue('--accent').trim(), borderRadius: [3, 3, 0, 0] }, barMaxWidth: 22 }],
+    series: [{ type: 'bar', data: props.values, itemStyle: { color: (styles.getPropertyValue('--accent-fill') || styles.getPropertyValue('--accent')).trim(), borderRadius: [3, 3, 0, 0] }, barMaxWidth: 22 }],
   })
 }
 watch(() => [props.labels, props.values], update)

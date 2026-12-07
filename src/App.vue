@@ -28,9 +28,13 @@ const {
   acceptLocation, geoOpen, locationStatus, withdrawLocation,
 } = useHistoryOrbit()
 
+const workspaceLabels: Record<Workspace, string> = { explore: '탐색', analytics: '분석', security: '보안' }
+const analyticsLabels: Record<AnalyticsView, string> = { overview: '개요', patterns: '패턴', comparison: '기간 비교' }
 const workspace = ref<Workspace>('explore')
 const explorePanel = ref<ExplorePanel>('sites')
-const sideOpen = ref(false)
+// The detail panel is docked beside the globe on wide screens and overlays it on narrow ones.
+const wideLayout = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1101px)').matches
+const sideOpen = ref(wideLayout())
 const analyticsView = ref<AnalyticsView>('overview')
 const geoDialog = ref<HTMLDialogElement>()
 const locationButton = ref<HTMLButtonElement>()
@@ -56,7 +60,10 @@ function showComparisonPeriod(period: DayRange) {
   viewComparisonPeriod(period)
   changeWorkspace('explore')
 }
-watch(active, value => { if (!value) { workspace.value = 'explore'; sideOpen.value = false } })
+watch(active, value => {
+  if (!value) workspace.value = 'explore'
+  sideOpen.value = value && wideLayout()
+})
 watch(geoOpen, value => {
   if (value) geoDialog.value?.showModal()
   else geoDialog.value?.close()
@@ -69,9 +76,10 @@ watch(geoOpen, value => {
     <header class="header">
       <a class="brand" href="./" aria-label="History Orbit 처음으로"><span class="orbit-logo" aria-hidden="true">◎</span> History <strong>Orbit</strong></a>
       <nav v-if="active" class="workspace-nav" aria-label="주요 화면">
-        <button :aria-current="workspace === 'explore' ? 'page' : undefined" @click="changeWorkspace('explore')">탐색</button>
-        <button :aria-current="workspace === 'analytics' ? 'page' : undefined" @click="changeWorkspace('analytics')">분석</button>
-        <button :aria-current="workspace === 'security' ? 'page' : undefined" @click="changeWorkspace('security')">보안</button>
+        <span class="nav-label" aria-hidden="true">작업 공간</span>
+        <button :aria-current="workspace === 'explore' ? 'page' : undefined" @click="changeWorkspace('explore')"><span class="nav-icon icon-explore" aria-hidden="true" />탐색</button>
+        <button :aria-current="workspace === 'analytics' ? 'page' : undefined" @click="changeWorkspace('analytics')"><span class="nav-icon icon-analytics" aria-hidden="true" />분석</button>
+        <button :aria-current="workspace === 'security' ? 'page' : undefined" @click="changeWorkspace('security')"><span class="nav-icon icon-security" aria-hidden="true" />보안</button>
       </nav>
       <div class="header-actions">
         <span v-if="!active" class="local-label">브라우저 안에서만 분석</span>
@@ -82,6 +90,10 @@ watch(geoOpen, value => {
     </header>
 
     <main id="main">
+      <div v-if="active" class="topbar">
+        <ol aria-label="현재 위치"><li>History Orbit</li><li>{{ workspaceLabels[workspace] }}</li><li v-if="workspace === 'analytics'">{{ analyticsLabels[analyticsView] }}</li></ol>
+        <span class="file-chip" :title="fileName">{{ fileName }}</span>
+      </div>
       <div v-if="error" class="notice error" role="alert"><span>{{ error }}</span><button @click="dismissError">닫기</button></div>
       <HistoryUploadPanel v-if="!active" :reading="reading" :file-progress="fileProgress" :earth-preview="earthPreview" @file="readFile" @demo="load(createDemoHistory(), true)" />
 
@@ -99,7 +111,7 @@ watch(geoOpen, value => {
           </header>
           <p v-if="parseInfo?.rejected" class="compact-warning" role="status">시각을 배치할 수 없는 기록이나 처리 상한을 넘어 확인하지 못한 기록은 잘못된 이동을 피하도록 궤적에서 제외했습니다. 유효 통계는 유지됩니다.</p>
 
-          <div class="explore-stage">
+          <div class="explore-stage" :class="{ 'drawer-open': sideOpen }">
             <section class="globe-panel" aria-label="방문 궤적">
               <div class="globe-toolbar"><span>{{ ready ? '지구본' : '3D 화면 준비 중' }} · 마커 {{ markers.length }}</span><div class="camera-buttons"><button @click="followCamera = false; focus(25, 110, 2.1)">전체 지구</button><button @click="followCamera = false; focus(36.2, 127.5, 0.55)">대한민국</button><button @click="followCamera = false; rotate = !rotate">{{ rotate ? '회전 중지' : '자동 회전' }}</button></div></div>
               <div class="globe-viewport">
