@@ -25,7 +25,7 @@ const {
   selectedHosts, selectedSite, selectedVisits, shareDialog, shareExcluded, shareInput, shareOpen,
   siteFilter, source, speed, startDate, stateLabels, statistics, timeline, timeText, togglePlay,
   viewAnalytics, viewComparisonPeriod, weekdays, cancelLookup, seekCamera, selectSite,
-  acceptLocation, geoOpen, locationStatus, withdrawLocation, trail,
+  acceptLocation, geoOpen, locationStatus, withdrawLocation, trail, activeVoid,
 } = useHistoryOrbit()
 
 const workspaceLabels: Record<Workspace, string> = { explore: '탐색', analytics: '분석', security: '보안' }
@@ -115,13 +115,13 @@ watch(geoOpen, value => {
             <section class="globe-panel" aria-label="방문 궤적">
               <div class="globe-toolbar"><span>{{ ready ? '지구본' : '3D 화면 준비 중' }} · 마커 {{ markers.length }}</span><div class="camera-buttons"><button @click="followCamera = false; focus(25, 110, 2.1)">전체 지구</button><button @click="followCamera = false; focus(36.2, 127.5, 0.55)">대한민국</button><button @click="followCamera = false; rotate = !rotate">{{ rotate ? '회전 중지' : '자동 회전' }}</button></div></div>
               <div class="globe-viewport">
-                <OrbitGlobe :markers="markers" :arcs="arcs" :command="cameraCommand" :playing="playing" :speed="speed" :rotate="rotate" :trail="trail" @status="motionStatus" @completed="completed" @interact="manualCamera" @select="selectExploreSite" @ready="ready = true; globeAvailable = true" @unsupported="ready = true; globeAvailable = false" />
+                <OrbitGlobe :markers="markers" :arcs="arcs" :command="cameraCommand" :playing="playing" :speed="speed" :rotate="rotate" :trail="trail" :void-point="activeVoid" @status="motionStatus" @completed="completed" @interact="manualCamera" @select="selectExploreSite" @ready="ready = true; globeAvailable = true" @unsupported="ready = true; globeAvailable = false" />
                 <div v-if="!markers.length" class="globe-hint">{{ querying ? '사이트 위치를 찾고 있습니다.' : '위치 설정에서 추정 서버 위치를 표시할 수 있습니다.' }}</div>
                 <div class="current-visit">
                 <span class="current-label">현재 방문</span><strong data-testid="current-domain">{{ current?.domain ?? '선택 기간의 기록 없음' }}</strong>
                 <time v-if="current">{{ timeText(current.timestamp) }} UTC</time>
                 <button v-if="currentGeoDisplay" class="location-summary" :title="currentGeoDisplay.detail" @click="openPanel('info')">{{ currentGeoDisplay.label }}<span v-if="currentGeo?.country"> · {{ currentGeo.country }}</span></button>
-                <span v-else-if="current" class="small warning">위치 미확인</span>
+                <span v-else-if="current" class="small warning">{{ activeVoid && playing ? '위치 미확인 · 보이드로 이동' : '위치 미확인' }}</span>
                 <span v-if="group && group.count > 1" class="small muted">연속 {{ number(group.count) }}회</span>
                 </div>
               </div>

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import {
-  AmbientLight, Color, ConeGeometry, DirectionalLight, Mesh, MeshBasicMaterial, MeshPhongMaterial, PerspectiveCamera,
+  AdditiveBlending, AmbientLight, Color, ConeGeometry, DirectionalLight, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhongMaterial, PerspectiveCamera,
+  RingGeometry, SphereGeometry,
   Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import ThreeGlobe from 'three-globe'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { legAngle, trailPoints } from '../core/globe-data'
-import type { Marker, OrbitArc } from '../core/globe-data'
+import type { Marker, OrbitArc, TrailLeg, VoidPoint } from '../core/globe-data'
 import { projectMarkerRadius } from '../core/marker-scale'
 import { createCameraFlight, sampleAutomaticFlight, sampleCameraFlight } from '../core/camera-flight'
 import type { CameraFlight } from '../core/camera-flight'
@@ -22,7 +23,9 @@ const props = defineProps<{
   speed: number
   rotate: boolean
   /** The leg being flown during playback; drawn in step with the camera. */
-  trail?: OrbitArc
+  trail?: TrailLeg
+  /** Where visits with no known location are sent; drawn as a black hole above the route. */
+  voidPoint?: VoidPoint
 }>()
 const emit = defineEmits<{
   select: [domain: string]; ready: []; unsupported: []; interact: []
@@ -61,8 +64,29 @@ let lastMarkerScaleAt = 0
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let trailDrawn = -1
-const trailArrow = new Mesh(new ConeGeometry(0.9, 2.6, 12), new MeshBasicMaterial({ color: '#f5d13d' }))
+const TRAIL_COLOR = '#f5d13d'
+const VOID_TRAIL_COLOR = '#b69cff'
+const arrowMaterial = new MeshBasicMaterial({ color: TRAIL_COLOR })
+const trailArrow = new Mesh(new ConeGeometry(0.9, 2.6, 12), arrowMaterial)
 trailArrow.visible = false
+
+// A small black hole: dark core, a hot accretion disk and a faint violet halo.
+const blackHole = new Group()
+const glow = (inner: number, outer: number, color: string, opacity: number) => new Mesh(new RingGeometry(inner, outer, 96),
+  new MeshBasicMaterial({ color, transparent: true, opacity, side: DoubleSide, blending: AdditiveBlending, depthWrite: false }))
+const accretion = new Group()
+accretion.add(glow(3.1, 3.7, '#fff1c2', 0.95), glow(3.7, 5.2, '#f5a524', 0.6), glow(5.2, 7.4, '#e0622a', 0.22))
+const halo = glow(3, 9.5, '#8b5cf6', 0.12)
+accretion.rotation.x = 1.25
+blackHole.add(halo, accretion, new Mesh(new SphereGeometry(3, 32, 24), new MeshBasicMaterial({ color: '#000000' })))
+blackHole.visible = false
+function placeVoid() {
+  if (!globe || !props.voidPoint) { blackHole.visible = false; return }
+  const at = globe.getCoords(props.voidPoint.lat, props.voidPoint.lng, props.voidPoint.alt)
+  blackHole.position.set(at.x, at.y, at.z)
+  blackHole.lookAt(0, 0, 0)
+  blackHole.visible = true
+}
 const coneAxis = new Vector3(0, 1, 0)
 // Grow the playback trail with the camera so the line and the flight move together.
 function drawTrail(progress: number) {
@@ -80,7 +104,9 @@ function drawTrail(progress: number) {
   const points = trailPoints(props.trail, step)
   // Keep dots the same size on screen as the line grows: dash sizes are fractions of the drawn path.
   const dots = Math.min(90, Math.max(8, legAngle(props.trail) / 1.2))
-  globe.pathsData([{ points, dash: 0.55 / dots / step, gap: 0.45 / dots / step }])
+  const color = props.trail.void ? VOID_TRAIL_COLOR : TRAIL_COLOR
+  globe.pathsData([{ points, color, dash: 0.55 / dots / step, gap: 0.45 / dots / step }])
+  arrowMaterial.color.set(color)
   const head = points[points.length - 1]
   const before = points[Math.max(0, points.length - 2)]
   if (!head || !before) { trailArrow.visible = false; return }
@@ -207,6 +233,7 @@ function applyCommand(initial = false) {
 
 watch(() => [props.markers, props.arcs, props.playing, props.speed], updateData)
 watch(() => props.trail, () => { trailDrawn = -1; drawTrail(props.trail ? trailProgress() : 0) })
+watch(() => props.voidPoint, placeVoid)
 watch(() => props.command, () => applyCommand(), { flush: 'sync' })
 watch(() => props.playing, playing => {
   previousFrame = 0
@@ -269,10 +296,11 @@ onMounted(() => {
     .arcDashLength(0.45).arcDashGap(0.25).arcsTransitionDuration(0)
     .pathPoints('points').pathPointLat((point: unknown) => (point as number[])[0] ?? 0)
     .pathPointLng((point: unknown) => (point as number[])[1] ?? 0).pathPointAlt((point: unknown) => (point as number[])[2] ?? 0)
-    .pathColor(() => '#f5d13d').pathStroke(0.9).pathResolution(1).pathTransitionDuration(0)
+    .pathColor('color').pathStroke(0.9).pathResolution(1).pathTransitionDuration(0)
     .pathDashLength('dash').pathDashGap('gap')
   globe.globeMaterial(new MeshPhongMaterial({ color: '#8daecb', shininess: 6 }))
-  globe.add(trailArrow)
+  globe.add(trailArrow, blackHole)
+  placeVoid()
   scene.add(globe, new AmbientLight(0xffffff, 2))
   const light = new DirectionalLight(0xc7e8ff, 2)
   light.position.set(-150, 100, 250)
@@ -334,6 +362,7 @@ onMounted(() => {
     if (controlled) camera.lookAt(0, 0, 0)
     else controls.update()
     drawTrail(trailProgress())
+    if (blackHole.visible && !reduced) accretion.rotation.z += delta * 0.0012
     renderer.render(scene, camera)
     updateMarkerScale()
     // Dwell begins only after the exact endpoint has actually been rendered.

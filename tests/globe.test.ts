@@ -82,3 +82,16 @@ describe('playback trail', () => {
     expect(legAngle({ startLat: 37.5, startLng: 127, endLat: 37.5, endLng: 127 })).toBeCloseTo(0)
   })
 })
+
+describe('void for unlocated visits', () => {
+  it('floats between the known places around it, or above the one that is known', async () => {
+    const { voidPoint, VOID_ALTITUDE } = await import('../src/features/globe/core/globe-data')
+    const seoul = { latitude: 0, longitude: 0 }
+    const east = { latitude: 0, longitude: 90 }
+    const between = voidPoint(seoul, east)
+    expect(between?.lng).toBeCloseTo(45)
+    expect(between?.alt).toBe(VOID_ALTITUDE)
+    expect(voidPoint(undefined, east)?.lng).toBeCloseTo(90)
+    expect(voidPoint(undefined, undefined)).toBeUndefined()
+  })
+})
