@@ -46,9 +46,9 @@ summary { cursor: pointer; min-height: 44px; padding: 8px 0; }
 .local-label { font-size: 12px; color: var(--muted); margin-right: 16px; }
 .notice { background: var(--panel); border: 1px solid var(--border); padding: 14px 18px; margin-top: 20px; border-radius: var(--radius); font-size: 14px; }
 .notice.error { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.share-dialog { color: var(--text); background: var(--panel); width: min(640px,calc(100% - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--border); border-radius: 12px; padding: 24px; overflow: auto; }
-.consent-dialog { color: var(--text); background: var(--panel); width: min(620px, calc(100% - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--border); border-radius: 12px; padding: 24px; overflow: auto; }
-.consent-dialog::backdrop { background: rgb(0 0 0 / .78); }
+.share-dialog { color: var(--text); background: var(--panel); width: min(760px,calc(100% - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--border); border-radius: 16px; padding: 24px; overflow: auto; box-shadow: 0 24px 60px rgb(0 0 0 / .35); }
+.consent-dialog { color: var(--text); background: var(--panel); width: min(620px, calc(100% - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--border); border-radius: 16px; padding: 24px; overflow: auto; }
+.consent-dialog::backdrop { background: rgb(0 0 0 / .7); backdrop-filter: blur(4px); }
 .consent-dialog > p { margin-bottom: 12px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .consent-dialog .lookup-controls, .consent-dialog .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -56,7 +56,7 @@ summary { cursor: pointer; min-height: 44px; padding: 8px 0; }
 .share-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
 .share-body { min-height: 0; overflow: auto; }
 .share-body > .check { display: flex; }
-.share-dialog::backdrop { background: rgb(0 0 0 / .8); }
+.share-dialog::backdrop { background: rgb(0 0 0 / .7); backdrop-filter: blur(4px); }
 .dialog-title { display: flex; flex-shrink: 0; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
 .share-body > p { margin-top: 12px; }
 .share-option { margin-top: 16px; }

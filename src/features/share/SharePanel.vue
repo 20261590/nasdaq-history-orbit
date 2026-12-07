@@ -170,7 +170,10 @@ async function downloadResultPng(): Promise<void> {
 
 <template>
   <div class="dialog-title">
-    <h2 id="share-title">나의 궤도 공유</h2>
+    <div class="share-heading">
+      <span class="share-eyebrow" aria-hidden="true"><span class="share-logo">◎</span>History Orbit</span>
+      <h2 id="share-title">나의 궤도 공유</h2>
+    </div>
     <button type="button" aria-label="공유 닫기" @click="emit('close')">닫기</button>
   </div>
 
@@ -220,7 +223,7 @@ async function downloadResultPng(): Promise<void> {
         </div>
 
         <p class="small muted">원본 URL과 사이트명은 공유하지 않습니다. 분석 제외 {{ activeSummary.privacy.analysisExcludedCount.toLocaleString() }}건 · 공유 전용 제외 {{ activeSummary.privacy.shareExcludedCount.toLocaleString() }}건 반영.</p>
-        <details class="share-data-details"><summary>공유 데이터 자세히 보기</summary>
+        <details class="share-data-details" :open="props.input === null"><summary>공유 데이터 자세히 보기</summary>
         <div class="share-lists">
           <div>
             <h3>추정 국가 분포 (고유 사이트 수)</h3>
@@ -228,6 +231,7 @@ async function downloadResultPng(): Promise<void> {
               <li v-for="c in activeSummary.countries.slice(0, 5)" :key="c.label">
                 <span>{{ c.label }}</span>
                 <span>{{ c.count.toLocaleString() }}개</span>
+                <span class="share-bar" aria-hidden="true"><span :style="{ width: `${c.count / Math.max(1, activeSummary.countries[0]?.count ?? 1) * 100}%` }" /></span>
               </li>
             </ul>
             <p v-else class="small muted">국가 분포 데이터 없음</p>
@@ -239,6 +243,7 @@ async function downloadResultPng(): Promise<void> {
               <li v-for="s in activeSummary.topSites.slice(0, 5)" :key="s.rank">
                 <span>#{{ s.rank }}</span>
                 <span>{{ formatPercent(s.share) }} ({{ s.count.toLocaleString() }}건)</span>
+                <span class="share-bar" aria-hidden="true"><span :style="{ width: `${Math.min(1, s.share) * 100}%` }" /></span>
               </li>
             </ul>
             <p v-else class="small muted">상위 사이트 집계 없음</p>
@@ -272,7 +277,7 @@ async function downloadResultPng(): Promise<void> {
             aria-label="압축 공유 URL"
             :value="artifacts.url"
           />
-          <button type="button" @click="copyShareUrl">
+          <button type="button" class="primary" @click="copyShareUrl">
             {{ copied ? '복사 완료' : '링크 복사' }}
           </button>
         </div>
@@ -293,125 +298,41 @@ async function downloadResultPng(): Promise<void> {
 
       <div v-else class="share-actions">
         <button type="button" @click="downloadResultPng">복원 요약 PNG 저장</button>
+        <button type="button" class="primary" @click="emit('close')">내 기록으로 시작하기</button>
       </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-.share-body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.share-alert {
-  color: var(--error);
-}
-
-.share-notice {
-  margin: 0;
-}
-
-.share-summary {
-  display: flex;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  gap: 12px;
-}
-
-.share-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 8px;
-}
-
-.share-kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.share-lists {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-}
-
-.share-lists h3,
-.share-comparison h3 {
-  margin: 0 0 6px;
-  font-size: 0.9rem;
-}
-
-.share-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.85rem;
-}
-
-.share-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.share-exports {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.share-url-row {
-  display: flex;
-  gap: 8px;
-}
-
-.share-url-row input {
-  flex: 1;
-  min-width: 0;
-}
-
-.share-previews {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-}
-
-.share-preview-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.share-qr-img {
-  width: 160px;
-  height: 160px;
-  background: #ffffff;
-  border-radius: 6px;
-}
-
-.share-card-img {
-  width: 100%;
-  max-width: 320px;
-  height: auto;
-  border-radius: 6px;
-}
-
-.share-actions {
-  display: flex;
-  justify-content: flex-end;
-}
+.share-heading { display: flex; flex-direction: column; gap: 6px; }
+.share-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 550; }
+.share-logo { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--accent-fill); color: var(--accent-fill-ink); font-size: 14px; line-height: 1; }
+.share-body { display: flex; flex-direction: column; gap: 16px; }
+.share-alert { color: var(--error); }
+.share-notice { margin: 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--text); }
+.share-summary { display: flex; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; gap: 12px; }
+.share-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.share-kpi { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.share-kpi strong { font-size: 22px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.share-data-details { padding: 4px 16px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.share-data-details > summary { font-size: 14px; font-weight: 550; }
+.share-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-top: 4px; }
+.share-lists h3, .share-comparison h3 { margin: 0 0 10px; font-size: 14px; }
+.share-comparison { margin-top: 12px; }
+.share-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.share-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; font-variant-numeric: tabular-nums; }
+.share-list li > span:nth-child(2) { color: var(--muted); }
+.share-bar { grid-column: 1 / -1; display: block; height: 6px; overflow: hidden; border-radius: 999px; background: var(--border); }
+.share-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent-fill); }
+.share-exports { display: flex; flex-direction: column; gap: 12px; }
+.share-url-row { display: flex; gap: 8px; }
+.share-url-row input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
+.share-previews { display: grid; grid-template-columns: minmax(180px, .8fr) minmax(240px, 1.2fr); gap: 12px; }
+.share-preview-card { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.share-preview-card button { width: 100%; }
+.share-qr-img { width: 168px; height: 168px; padding: 8px; background: #ffffff; border-radius: var(--radius-sm); }
+.share-card-img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.share-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) { .share-previews { grid-template-columns: 1fr; } }
 </style>
