@@ -45,6 +45,9 @@ export function useHistoryOrbit() {
   type Stop = VoidPoint & { readonly void: boolean }
   const previousStop = shallowRef<Stop>()
   const currentStop = shallowRef<Stop>()
+  // Recently flown legs, newest first, kept so the route fades out behind the camera.
+  const pastTrails = shallowRef<readonly TrailLeg[]>([])
+  const TRAIL_HISTORY = 4
   const speed = ref(2)
   const allTrails = ref(false)
   const rotate = ref(false)
@@ -158,12 +161,15 @@ export function useHistoryOrbit() {
       const point = voidPoint(knownLocationNear(index - 1, -1), knownLocationNear(selectedGroup.sampleEnd + 1, 1))
       if (point) stop = { ...point, void: true }
     }
+    const flown = trail.value
+    pastTrails.value = explicit ? [] : flown ? [flown, ...pastTrails.value].slice(0, TRAIL_HISTORY) : pastTrails.value
     previousStop.value = explicit ? undefined : currentStop.value
     currentStop.value = stop
     playbackLocation.value = location
     cameraCommand.value = {
       key: cameraCommand.value.key + 1, kind: 'sequence', explicit,
-      ...(stop ? { target: { lat: stop.lat, lng: stop.lng, distance: stop.void ? 1.1 : 0.4 } } : {}),
+      // Above 16x the camera watches from afar instead of zooming into every stop.
+      ...(stop ? { target: { lat: stop.lat, lng: stop.lng, distance: speed.value >= 16 ? 1.8 : stop.void ? 1.1 : 0.4 } } : {}),
     }
   }
   function cancelPlayback() {
@@ -173,6 +179,7 @@ export function useHistoryOrbit() {
     group.value = undefined
     previousStop.value = undefined
     currentStop.value = undefined
+    pastTrails.value = []
     cameraCommand.value = { key: cameraCommand.value.key + 1, kind: 'cancel', explicit: true }
   }
   function motionStatus(status: MotionStatus) {
@@ -220,6 +227,7 @@ export function useHistoryOrbit() {
     playbackLocation.value = undefined
     previousStop.value = undefined
     currentStop.value = undefined
+    pastTrails.value = []
     querying.value = false
     visits.value = []
     hosts.value = []
@@ -394,7 +402,7 @@ export function useHistoryOrbit() {
     hosts, hours, integrationConfiguration, jump, jumpTime, light, load, lookup, manualCamera,
     markers, motion, motionStatus, number, openShare, parseInfo, playing, progress, provider,
     querying, readFile, ready, reading, reset, rotate, securityReport, selected, selectedHosts, selectedSite,
-    selectedVisits, trail, activeVoid, shareDialog, shareExcluded, shareInput, shareOpen, siteFilter, source, speed,
+    selectedVisits, trail, activeVoid, pastTrails, shareDialog, shareExcluded, shareInput, shareOpen, siteFilter, source, speed,
     startDate, stateLabels, statistics, timeline, timeText, togglePlay, viewAnalytics,
     viewComparisonPeriod, weekdays, cancelLookup, followCamera, seekCamera, selectSite,
     acceptLocation, geoOpen, locationStatus, withdrawLocation,
