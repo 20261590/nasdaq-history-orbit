@@ -147,7 +147,6 @@ function updateData() {
   updateMarkerScale(true)
   globe?.pointsData([...props.markers])
   globe?.arcsData([...props.arcs])
-  globe?.arcDashAnimateTime(props.playing && !reduced ? 1600 / props.speed : 0)
 }
 
 function updateMarkerScale(force = false) {
@@ -316,8 +315,9 @@ onMounted(() => {
     .atmosphereColor('#438ca8').atmosphereAltitude(0.14)
     .pointLat('lat').pointLng('lng').pointColor('color').pointRadius('radius')
     .pointAltitude(0.015).pointResolution(10).pointsMerge(true).pointsTransitionDuration(0)
-    .arcColor(() => '#f5d13d').arcAltitudeAutoScale(0.35).arcStroke(0.45)
-    .arcDashLength(0.45).arcDashGap(0.25).arcsTransitionDuration(0)
+    // Preview and full-period arcs are quiet solid lines; the flown leg is drawn as a dotted trail.
+    .arcColor(() => 'rgba(245, 209, 61, 0.45)').arcAltitudeAutoScale(0.35).arcStroke(0.3)
+    .arcDashLength(1).arcDashGap(0).arcDashAnimateTime(0).arcsTransitionDuration(0)
     .pathPoints('points').pathPointLat((point: unknown) => (point as number[])[0] ?? 0)
     .pathPointLng((point: unknown) => (point as number[])[1] ?? 0).pathPointAlt((point: unknown) => (point as number[])[2] ?? 0)
     .pathColor('color').pathStroke(0.9).pathResolution(1).pathTransitionDuration(0)
