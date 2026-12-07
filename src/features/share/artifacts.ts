@@ -34,7 +34,7 @@ export async function generateQrPng(url: string): Promise<Blob> {
         margin: 4,
         errorCorrectionLevel,
         color: {
-          dark: '#0f172a',
+          dark: '#0c0c0d',
           light: '#ffffff',
         },
       })
@@ -95,141 +95,152 @@ export async function generateResultPng(input: ShareInput): Promise<Blob> {
     throw new Error('Canvas 2D 컨텍스트를 초기화할 수 없습니다.')
   }
 
-  // 배경
-  const bg = ctx.createLinearGradient(0, 0, width, height)
-  bg.addColorStop(0, '#0b1220')
-  bg.addColorStop(1, '#111c33')
-  ctx.fillStyle = bg
+  const FONT = '"Pretendard Variable", Pretendard, Inter, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif'
+  const C = {
+    bg: '#0c0c0d', panel: '#141416', border: '#28282c', text: '#f4f4f5',
+    muted: '#9b9ba3', accent: '#f5d13d', track: '#232327',
+  }
+  const font = (weight: number, size: number) => `${weight} ${size}px ${FONT}`
+
+  // 배경: 거의 검은 바탕에 오른쪽 위로 은은한 노란 빛
+  ctx.fillStyle = C.bg
+  ctx.fillRect(0, 0, width, height)
+  const glow = ctx.createRadialGradient(width - 120, 40, 0, width - 120, 40, 520)
+  glow.addColorStop(0, 'rgba(245, 209, 61, 0.16)')
+  glow.addColorStop(1, 'rgba(245, 209, 61, 0)')
+  ctx.fillStyle = glow
   ctx.fillRect(0, 0, width, height)
 
-  // 헤더
-  ctx.fillStyle = '#38bdf8'
-  ctx.font = '600 18px sans-serif'
-  ctx.fillText('HISTORY ORBIT · ANONYMIZED SUMMARY', 48, 56)
+  // 헤더: 로고 배지 + 제목
+  drawRoundedRect(ctx, 48, 36, 36, 36, 9)
+  ctx.fillStyle = C.accent
+  ctx.fill()
+  ctx.fillStyle = '#1b1600'
+  ctx.font = font(700, 22)
+  ctx.textAlign = 'center'
+  ctx.fillText('◎', 66, 62)
+  ctx.textAlign = 'left'
+  ctx.fillStyle = C.text
+  ctx.font = font(600, 18)
+  ctx.fillText('History Orbit', 96, 61)
+  ctx.fillStyle = C.accent
+  ctx.font = font(600, 14)
+  ctx.fillText('ANONYMIZED SUMMARY', 1152 - ctx.measureText('ANONYMIZED SUMMARY').width, 61)
 
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = '700 34px sans-serif'
-  ctx.fillText('나의 웹 궤도 요약 리포트', 48, 102)
-
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = '400 18px sans-serif'
+  ctx.fillStyle = C.text
+  ctx.font = font(700, 36)
+  ctx.fillText('나의 웹 궤도 요약 리포트', 48, 128)
+  ctx.fillStyle = C.muted
+  ctx.font = font(400, 17)
   const sourceLabel = input.source === 'mock' ? '데모 데이터' : '로컬 분석'
-  ctx.fillText(
-    `기간: ${formatUtcPeriod(input.period)}  |  출처: ${sourceLabel}`,
-    48,
-    136,
-  )
+  ctx.fillText(`${formatUtcPeriod(input.period)}  ·  ${sourceLabel}`, 48, 160)
+
+  const panel = (x: number, y: number, w: number, h: number) => {
+    drawRoundedRect(ctx, x, y, w, h, 16)
+    ctx.fillStyle = C.panel
+    ctx.fill()
+    ctx.strokeStyle = C.border
+    ctx.lineWidth = 1
+    ctx.stroke()
+  }
 
   // 핵심 지표 카드 4개
   const peakHour = findPeakHour(input.activity.hours)
   const kpis = [
-    { label: '총 방문 이벤트', value: `${input.total.toLocaleString()}건` },
-    { label: '고유 사이트 수', value: `${input.uniqueSites.toLocaleString()}개` },
-    {
-      label: '위치 추정률',
-      value: `${formatPercent(input.locationRate)} (${input.locatedSites.toLocaleString()}개)`,
-    },
-    {
-      label: '주요 활동 시간 / 세션',
-      value: `${peakHour === null ? '-' : `${peakHour}시`} / ${input.activity.sessions.toLocaleString()}세션`,
-    },
+    { label: '총 방문 이벤트', value: input.total.toLocaleString(), unit: '건' },
+    { label: '고유 사이트', value: input.uniqueSites.toLocaleString(), unit: '개' },
+    { label: '위치 추정률', value: formatPercent(input.locationRate), unit: `${input.locatedSites.toLocaleString()}개 확인` },
+    { label: '주 활동 시간 · 세션', value: peakHour === null ? '-' : `${peakHour}시`, unit: `${input.activity.sessions.toLocaleString()}세션` },
   ]
-
   const cardWidth = 264
   const cardGap = 16
   kpis.forEach((kpi, index) => {
     const x = 48 + index * (cardWidth + cardGap)
-    const y = 168
-    drawRoundedRect(ctx, x, y, cardWidth, 106, 14)
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.85)'
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)'
-    ctx.lineWidth = 1
-    ctx.stroke()
-
-    ctx.fillStyle = '#94a3b8'
-    ctx.font = '500 15px sans-serif'
-    ctx.fillText(kpi.label, x + 20, y + 36)
-
-    ctx.fillStyle = '#f8fafc'
-    ctx.font = '700 24px sans-serif'
-    ctx.fillText(kpi.value, x + 20, y + 78)
+    const y = 188
+    panel(x, y, cardWidth, 112)
+    ctx.fillStyle = C.muted
+    ctx.font = font(500, 15)
+    ctx.fillText(kpi.label, x + 22, y + 36)
+    ctx.fillStyle = C.text
+    ctx.font = font(700, 32)
+    ctx.fillText(kpi.value, x + 22, y + 84)
+    const valueWidth = ctx.measureText(kpi.value).width
+    ctx.fillStyle = C.muted
+    ctx.font = font(500, 15)
+    ctx.fillText(kpi.unit, x + 22 + valueWidth + 8, y + 84, cardWidth - valueWidth - 40)
   })
 
-  // 좌측 패널: 추정 국가 분포 (고유 사이트 수 기준)
-  drawRoundedRect(ctx, 48, 298, 540, 260, 14)
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)'
-  ctx.stroke()
-
-  ctx.fillStyle = '#e2e8f0'
-  ctx.font = '700 20px sans-serif'
-  ctx.fillText('주요 추정 국가 분포 (고유 사이트 수)', 70, 336)
-
-  const topCountries = input.countries.slice(0, 5)
-  if (topCountries.length === 0) {
-    ctx.fillStyle = '#94a3b8'
-    ctx.font = '400 16px sans-serif'
-    ctx.fillText('표시할 국가 분포 데이터가 없습니다.', 70, 380)
-  } else {
-    topCountries.forEach((item, idx) => {
-      const rowY = 378 + idx * 34
-      ctx.fillStyle = '#cbd5e1'
-      ctx.font = '500 17px sans-serif'
-      ctx.fillText(`${idx + 1}. ${item.label}`, 70, rowY)
-      ctx.fillStyle = '#38bdf8'
-      ctx.font = '700 17px sans-serif'
-      ctx.fillText(`${item.count.toLocaleString()}개 사이트`, 430, rowY)
+  // 막대 목록: 이름, 값, 노란 막대
+  const bars = (x: number, y: number, rows: readonly { label: string; value: string; ratio: number }[]) => {
+    rows.forEach((row, index) => {
+      const rowY = y + index * 38
+      ctx.fillStyle = C.text
+      ctx.font = font(500, 16)
+      ctx.fillText(row.label, x, rowY, 300)
+      ctx.fillStyle = C.muted
+      ctx.font = font(600, 15)
+      const valueWidth = ctx.measureText(row.value).width
+      ctx.fillText(row.value, x + 496 - valueWidth, rowY)
+      drawRoundedRect(ctx, x, rowY + 12, 496, 6, 3)
+      ctx.fillStyle = C.track
+      ctx.fill()
+      drawRoundedRect(ctx, x, rowY + 12, Math.max(6, 496 * Math.min(1, row.ratio)), 6, 3)
+      ctx.fillStyle = C.accent
+      ctx.fill()
     })
   }
 
-  // 우측 패널: 활동 & 익명 상위 사이트 비중
-  drawRoundedRect(ctx, 612, 298, 540, 260, 14)
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)'
-  ctx.stroke()
-
-  ctx.fillStyle = '#e2e8f0'
-  ctx.font = '700 20px sans-serif'
-  ctx.fillText('활동 패턴 · 익명 상위 사이트 요약', 634, 336)
-
-  const lines = [
-    `심야 이벤트: ${input.activity.lateNightEvents.toLocaleString()}건  |  도메인 전환: ${input.activity.domainSwitches.toLocaleString()}건`,
-    `분석 제외: ${input.privacy.analysisExcludedCount.toLocaleString()}건  |  공유 전용 제외: ${input.privacy.shareExcludedCount.toLocaleString()}건`,
-  ]
-  const topSitesText = input.topSites
-    .slice(0, 3)
-    .map((s) => `#${s.rank} ${formatPercent(s.share)} (${s.count.toLocaleString()}건)`)
-    .join(' · ')
-  lines.push(topSitesText ? `익명 상위 비중: ${topSitesText}` : '익명 상위 사이트 집계 없음')
-
-  if (input.comparison) {
-    lines.push(
-      `독립 기간 비교 A/B: ${input.comparison.a.total.toLocaleString()}건 vs ${input.comparison.b.total.toLocaleString()}건`,
-    )
+  // 좌측 패널: 추정 국가 분포 (고유 사이트 수 기준)
+  panel(48, 320, 544, 270)
+  ctx.fillStyle = C.text
+  ctx.font = font(700, 19)
+  ctx.fillText('추정 국가 분포', 70, 360)
+  const titleWidth = ctx.measureText('추정 국가 분포').width
+  ctx.fillStyle = C.muted
+  ctx.font = font(400, 14)
+  ctx.fillText('고유 사이트 수 기준', 70 + titleWidth + 12, 360)
+  const topCountries = input.countries.slice(0, 5)
+  if (topCountries.length === 0) {
+    ctx.fillStyle = C.muted
+    ctx.font = font(400, 16)
+    ctx.fillText('표시할 국가 분포 데이터가 없습니다.', 70, 404)
+  } else {
+    const most = Math.max(...topCountries.map(item => item.count), 1)
+    bars(70, 398, topCountries.map(item => ({ label: item.label, value: `${item.count.toLocaleString()}개`, ratio: item.count / most })))
   }
 
-  lines.forEach((text, idx) => {
-    ctx.fillStyle = '#cbd5e1'
-    ctx.font = '400 16px sans-serif'
-    ctx.fillText(text, 634, 382 + idx * 38, 496)
-  })
+  // 우측 패널: 익명 상위 사이트 비중 + 활동 요약
+  panel(608, 320, 544, 270)
+  ctx.fillStyle = C.text
+  ctx.font = font(700, 19)
+  ctx.fillText('익명 상위 사이트 비중', 630, 360)
+  const topSites = input.topSites.slice(0, 3)
+  if (topSites.length === 0) {
+    ctx.fillStyle = C.muted
+    ctx.font = font(400, 16)
+    ctx.fillText('익명 상위 사이트 집계 없음', 630, 404)
+  } else {
+    bars(630, 398, topSites.map(site => ({ label: `#${site.rank}`, value: `${formatPercent(site.share)} · ${site.count.toLocaleString()}건`, ratio: site.share })))
+  }
+  const footLines = [
+    `심야 이벤트 ${input.activity.lateNightEvents.toLocaleString()}건 · 도메인 전환 ${input.activity.domainSwitches.toLocaleString()}건`,
+    input.comparison
+      ? `기간 비교 A ${input.comparison.a.total.toLocaleString()}건 · B ${input.comparison.b.total.toLocaleString()}건`
+      : `분석 제외 ${input.privacy.analysisExcludedCount.toLocaleString()}건 · 공유 전용 제외 ${input.privacy.shareExcludedCount.toLocaleString()}건`,
+  ]
+  ctx.fillStyle = C.muted
+  ctx.font = font(400, 15)
+  footLines.forEach((text, index) => ctx.fillText(text, 630, 548 + index * 24, 500))
 
   // 하단 면책 및 프라이버시 고지
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = '400 14px sans-serif'
+  ctx.fillStyle = C.muted
+  ctx.font = font(400, 13)
   ctx.fillText(
-    '※ 원본 URL·사이트명·IP·개별 시각은 포함되지 않습니다. 활동 수치는 이벤트 수이며 체류시간·생산성·실제 사용시간이 아닙니다.',
+    '원본 URL·사이트명·IP·개별 시각은 포함되지 않습니다. 활동 수치는 이벤트 수이며 체류시간·생산성·실제 사용시간이 아닙니다.',
     48,
-    610,
+    626,
   )
-  ctx.fillText(
-    '※ 기간은 UTC 일 단위 기준이며 종료 경계일(endDayExclusive)은 포함하지 않습니다.',
-    48,
-    636,
-  )
+  ctx.fillText('기간은 UTC 일 단위 기준이며 종료 경계일(endDayExclusive)은 포함하지 않습니다.', 48, 650)
 
   return canvasToPngBlob(canvas)
 }

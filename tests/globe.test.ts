@@ -46,10 +46,10 @@ describe('faithful globe connections', () => {
       { domain: 'a.com', hostnames: ['a.com'], count: 3, share: .6 },
       { domain: 'c.com', hostnames: ['c.com'], count: 2, share: .4 },
     ], 'c.com')
-    expect(markers).toEqual([{ lat: 37, lng: 127, domains: ['a.com', 'c.com'], count: 5, radius: 0.3 + Math.log2(6) * 0.1, color: '#f5cb82', active: true }])
+    expect(markers).toEqual([{ lat: 37, lng: 127, domains: ['a.com', 'c.com'], count: 5, radius: 0.3 + Math.log2(6) * 0.1, color: '#ffffff', active: true }])
   })
   it('keeps projected marker size bounded across camera distances and preserves emphasis', () => {
-    const normal = { lat: 0, lng: 0, domains: ['a.com'], count: 1, radius: 0.4, color: '#63dbd4', active: false }
+    const normal = { lat: 0, lng: 0, domains: ['a.com'], count: 1, radius: 0.4, color: '#f5d13d', active: false }
     const active = { ...normal, active: true }
     const near = projectMarkerRadius(normal, 140, 100, 600, 40)
     const far = projectMarkerRadius(normal, 330, 100, 600, 40)
@@ -58,5 +58,40 @@ describe('faithful globe connections', () => {
     expect(far.worldRadius).toBeGreaterThan(near.worldRadius)
     expect(desiredMarkerRadiusPx(active)).toBeGreaterThan(desiredMarkerRadiusPx(normal))
     expect(projectMarkerRadius(active, 140, 100, 600, 40).screenRadiusPx).toBeLessThanOrEqual(7)
+  })
+})
+
+describe('playback trail', () => {
+  it('follows the great circle and stops at the requested fraction', async () => {
+    const { trailPoints } = await import('../src/features/globe/core/globe-data')
+    const arc = { startLat: 0, startLng: 0, endLat: 0, endLng: 90 }
+    const full = trailPoints(arc, 1, 8)
+    expect(full[0]?.[0]).toBeCloseTo(0)
+    expect(full[0]?.[1]).toBeCloseTo(0)
+    expect(full.at(-1)?.[1]).toBeCloseTo(90)
+    expect(full.at(-1)?.[2]).toBeCloseTo(0)
+    const half = trailPoints(arc, 0.5, 8)
+    expect(half.at(-1)?.[1]).toBeCloseTo(45)
+    expect(half.at(-1)?.[2]).toBeGreaterThan(0)
+    expect(trailPoints(arc, 0, 8)).toHaveLength(2)
+  })
+
+  it('measures the leg as a great-circle angle', async () => {
+    const { legAngle } = await import('../src/features/globe/core/globe-data')
+    expect(legAngle({ startLat: 0, startLng: 0, endLat: 0, endLng: 90 })).toBeCloseTo(90)
+    expect(legAngle({ startLat: 37.5, startLng: 127, endLat: 37.5, endLng: 127 })).toBeCloseTo(0)
+  })
+})
+
+describe('void for unlocated visits', () => {
+  it('floats between the known places around it, or above the one that is known', async () => {
+    const { voidPoint, VOID_ALTITUDE } = await import('../src/features/globe/core/globe-data')
+    const seoul = { latitude: 0, longitude: 0 }
+    const east = { latitude: 0, longitude: 90 }
+    const between = voidPoint(seoul, east)
+    expect(between?.lng).toBeCloseTo(45)
+    expect(between?.alt).toBe(VOID_ALTITUDE)
+    expect(voidPoint(undefined, east)?.lng).toBeCloseTo(90)
+    expect(voidPoint(undefined, undefined)).toBeUndefined()
   })
 })

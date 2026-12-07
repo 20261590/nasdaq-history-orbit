@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import {
-  AmbientLight, Color, DirectionalLight, Mesh, MeshPhongMaterial, PerspectiveCamera,
+  AmbientLight, CanvasTexture, Color, ConeGeometry, DirectionalLight, Mesh, MeshBasicMaterial, MeshPhongMaterial, PerspectiveCamera,
+  Sprite, SpriteMaterial, SRGBColorSpace,
   Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import ThreeGlobe from 'three-globe'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { Marker, OrbitArc } from '../core/globe-data'
+import { legAngle, trailPoints } from '../core/globe-data'
+import { paintBlackHole } from '../core/black-hole'
+import type { Marker, OrbitArc, TrailLeg, VoidPoint } from '../core/globe-data'
 import { projectMarkerRadius } from '../core/marker-scale'
 import { createCameraFlight, sampleAutomaticFlight, sampleCameraFlight } from '../core/camera-flight'
 import type { CameraFlight } from '../core/camera-flight'
@@ -20,6 +23,12 @@ const props = defineProps<{
   playing: boolean
   speed: number
   rotate: boolean
+  /** The leg being flown during playback; drawn in step with the camera. */
+  trail?: TrailLeg
+  /** Where visits with no known location are sent; drawn as a black hole above the route. */
+  voidPoint?: VoidPoint
+  /** Recently flown legs, newest first; drawn fading out behind the current one. */
+  pastTrails?: readonly TrailLeg[]
 }>()
 const emit = defineEmits<{
   select: [domain: string]; ready: []; unsupported: []; interact: []
@@ -56,6 +65,83 @@ let previousFrame = 0
 let lastMarkerScaleRadius = 0
 let lastMarkerScaleAt = 0
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+let trailDrawn = -1
+const HISTORY_ALPHA = [0.55, 0.38, 0.24, 0.12]
+type TrailPath = { points: ReturnType<typeof trailPoints>; color: string; dash: number; gap: number }
+const dotsFor = (leg: TrailLeg) => Math.min(90, Math.max(8, legAngle(leg) / 1.2))
+let historyPaths: TrailPath[] = []
+function rebuildHistory() {
+  historyPaths = (props.pastTrails ?? []).slice(0, HISTORY_ALPHA.length).map((leg, index) => {
+    const dots = dotsFor(leg)
+    const rgb = leg.void ? '182, 156, 255' : '245, 209, 61'
+    return { points: trailPoints(leg, 1), color: `rgba(${rgb}, ${HISTORY_ALPHA[index]})`, dash: 0.55 / dots, gap: 0.45 / dots }
+  })
+}
+const TRAIL_COLOR = '#f5d13d'
+const VOID_TRAIL_COLOR = '#b69cff'
+const arrowMaterial = new MeshBasicMaterial({ color: TRAIL_COLOR })
+const trailArrow = new Mesh(new ConeGeometry(0.42, 1.2, 10), arrowMaterial)
+trailArrow.visible = false
+
+// A Gargantua-style black hole painted once and shown as a camera-facing sprite.
+const BLACK_HOLE_SIZE = 36
+const blackHole = new Sprite(new SpriteMaterial({ transparent: true, depthWrite: false }))
+blackHole.scale.set(BLACK_HOLE_SIZE, BLACK_HOLE_SIZE / 2, 1)
+blackHole.visible = false
+function blackHoleTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 256
+  paintBlackHole(canvas)
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  return texture
+}
+let blackHoleTime = 0
+function placeVoid() {
+  if (!globe || !props.voidPoint) { blackHole.visible = false; return }
+  const at = globe.getCoords(props.voidPoint.lat, props.voidPoint.lng, props.voidPoint.alt)
+  blackHole.position.set(at.x, at.y, at.z)
+  blackHole.visible = true
+}
+const coneAxis = new Vector3(0, 1, 0)
+// Grow the playback trail with the camera so the line and the flight move together.
+function drawTrail(progress: number) {
+  if (!globe) return
+  if (!props.trail) {
+    if (trailDrawn !== -1) globe.pathsData(historyPaths)
+    trailDrawn = -1
+    trailArrow.visible = false
+    return
+  }
+  const step = Math.round(Math.min(1, Math.max(0, progress)) * 100) / 100
+  if (step === trailDrawn) return
+  trailDrawn = step
+  if (step <= 0) { globe.pathsData(historyPaths); trailArrow.visible = false; return }
+  const points = trailPoints(props.trail, step)
+  // Keep dots the same size on screen as the line grows: dash sizes are fractions of the drawn path.
+  const dots = dotsFor(props.trail)
+  const color = props.trail.void ? VOID_TRAIL_COLOR : TRAIL_COLOR
+  globe.pathsData([...historyPaths, { points, color, dash: 0.55 / dots / step, gap: 0.45 / dots / step }])
+  arrowMaterial.color.set(color)
+  const head = points[points.length - 1]
+  const before = points[Math.max(0, points.length - 2)]
+  if (!head || !before) { trailArrow.visible = false; return }
+  const tip = globe.getCoords(head[0], head[1], head[2])
+  const back = globe.getCoords(before[0], before[1], before[2])
+  const direction = new Vector3(tip.x - back.x, tip.y - back.y, tip.z - back.z)
+  if (direction.lengthSq() < 1e-12) return
+  trailArrow.position.set(tip.x, tip.y, tip.z)
+  trailArrow.quaternion.setFromUnitVectors(coneAxis, direction.normalize())
+  trailArrow.visible = true
+}
+function trailProgress(): number {
+  const moving = clock.state === 'ACCELERATING' || clock.state === 'CRUISING' || clock.state === 'DECELERATING'
+  if (moving && clock.kind === 'sequence') return motionProgress(clock.progress)
+  if (clock.state === 'PAUSED' || clock.state === 'MANUAL') return Math.max(0, trailDrawn)
+  return 1
+}
 
 function updateData() {
   updateMarkerScale(true)
@@ -164,6 +250,14 @@ function applyCommand(initial = false) {
 }
 
 watch(() => [props.markers, props.arcs, props.playing, props.speed], updateData)
+watch(() => props.trail, () => { trailDrawn = -1; drawTrail(props.trail ? trailProgress() : 0) })
+watch(() => props.voidPoint, placeVoid)
+watch(() => props.pastTrails, () => {
+  rebuildHistory()
+  trailDrawn = -1
+  if (props.trail) drawTrail(trailProgress())
+  else globe?.pathsData(historyPaths)
+})
 watch(() => props.command, () => applyCommand(), { flush: 'sync' })
 watch(() => props.playing, playing => {
   previousFrame = 0
@@ -203,7 +297,7 @@ onMounted(() => {
     return
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-  renderer.setClearColor(new Color('#080e18'))
+  renderer.setClearColor(new Color('#0b0b0c'))
   renderer.domElement.setAttribute('aria-label', '방문 사이트의 추정 IP 위치를 보여 주는 3D 지구본. 드래그로 회전하고 스크롤로 확대합니다.')
   renderer.domElement.setAttribute('role', 'img')
   root.value.append(renderer.domElement)
@@ -222,9 +316,17 @@ onMounted(() => {
     .atmosphereColor('#438ca8').atmosphereAltitude(0.14)
     .pointLat('lat').pointLng('lng').pointColor('color').pointRadius('radius')
     .pointAltitude(0.015).pointResolution(10).pointsMerge(true).pointsTransitionDuration(0)
-    .arcColor(() => '#63dbd4').arcAltitudeAutoScale(0.35).arcStroke(0.45)
+    .arcColor(() => '#f5d13d').arcAltitudeAutoScale(0.35).arcStroke(0.45)
     .arcDashLength(0.45).arcDashGap(0.25).arcsTransitionDuration(0)
+    .pathPoints('points').pathPointLat((point: unknown) => (point as number[])[0] ?? 0)
+    .pathPointLng((point: unknown) => (point as number[])[1] ?? 0).pathPointAlt((point: unknown) => (point as number[])[2] ?? 0)
+    .pathColor('color').pathStroke(0.9).pathResolution(1).pathTransitionDuration(0)
+    .pathDashLength('dash').pathDashGap('gap')
   globe.globeMaterial(new MeshPhongMaterial({ color: '#8daecb', shininess: 6 }))
+  blackHole.material.map = blackHoleTexture()
+  blackHole.material.needsUpdate = true
+  globe.add(trailArrow, blackHole)
+  placeVoid()
   scene.add(globe, new AmbientLight(0xffffff, 2))
   const light = new DirectionalLight(0xc7e8ff, 2)
   light.position.set(-150, 100, 250)
@@ -285,6 +387,12 @@ onMounted(() => {
     controls.autoRotate = props.rotate && !reduced && !controlled
     if (controlled) camera.lookAt(0, 0, 0)
     else controls.update()
+    drawTrail(trailProgress())
+    if (blackHole.visible && !reduced) {
+      blackHoleTime += delta
+      const pulse = 1 + Math.sin(blackHoleTime / 650) * 0.04
+      blackHole.scale.set(BLACK_HOLE_SIZE * pulse, BLACK_HOLE_SIZE * pulse / 2, 1)
+    }
     renderer.render(scene, camera)
     updateMarkerScale()
     // Dwell begins only after the exact endpoint has actually been rendered.
@@ -319,6 +427,8 @@ onUnmounted(() => {
       material.dispose()
     }
   })
+  blackHole.material.map?.dispose()
+  blackHole.material.dispose()
   renderer?.dispose()
   renderer?.forceContextLoss()
 })

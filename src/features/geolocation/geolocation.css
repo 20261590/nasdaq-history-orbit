@@ -2,7 +2,7 @@
 .lookup-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
 .check { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; cursor: pointer; }
 .lookup-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; width: 100%; color: var(--muted); }
-progress { width: 180px; height: 8px; accent-color: var(--accent); }
+progress { width: 180px; height: 8px; accent-color: var(--accent-fill); }
 @media (max-width: 900px) { .lookup-controls { width: 100%; } }
 @media (max-width: 600px) {
   .lookup-controls { gap: 12px; align-items: stretch; flex-direction: column; }

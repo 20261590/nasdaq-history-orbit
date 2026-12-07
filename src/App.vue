@@ -25,12 +25,16 @@ const {
   selectedHosts, selectedSite, selectedVisits, shareDialog, shareExcluded, shareInput, shareOpen,
   siteFilter, source, speed, startDate, stateLabels, statistics, timeline, timeText, togglePlay,
   viewAnalytics, viewComparisonPeriod, weekdays, cancelLookup, seekCamera, selectSite,
-  acceptLocation, geoOpen, locationStatus, withdrawLocation,
+  acceptLocation, geoOpen, locationStatus, withdrawLocation, trail, activeVoid, pastTrails,
 } = useHistoryOrbit()
 
+const workspaceLabels: Record<Workspace, string> = { explore: '탐색', analytics: '분석', security: '보안' }
+const analyticsLabels: Record<AnalyticsView, string> = { overview: '개요', patterns: '패턴', comparison: '기간 비교' }
 const workspace = ref<Workspace>('explore')
 const explorePanel = ref<ExplorePanel>('sites')
-const sideOpen = ref(false)
+// The detail panel is docked beside the globe on wide screens and overlays it on narrow ones.
+const wideLayout = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1101px)').matches
+const sideOpen = ref(wideLayout())
 const analyticsView = ref<AnalyticsView>('overview')
 const geoDialog = ref<HTMLDialogElement>()
 const locationButton = ref<HTMLButtonElement>()
@@ -56,7 +60,10 @@ function showComparisonPeriod(period: DayRange) {
   viewComparisonPeriod(period)
   changeWorkspace('explore')
 }
-watch(active, value => { if (!value) { workspace.value = 'explore'; sideOpen.value = false } })
+watch(active, value => {
+  if (!value) workspace.value = 'explore'
+  sideOpen.value = value && wideLayout()
+})
 watch(geoOpen, value => {
   if (value) geoDialog.value?.showModal()
   else geoDialog.value?.close()
@@ -69,9 +76,10 @@ watch(geoOpen, value => {
     <header class="header">
       <a class="brand" href="./" aria-label="History Orbit 처음으로"><span class="orbit-logo" aria-hidden="true">◎</span> History <strong>Orbit</strong></a>
       <nav v-if="active" class="workspace-nav" aria-label="주요 화면">
-        <button :aria-current="workspace === 'explore' ? 'page' : undefined" @click="changeWorkspace('explore')">탐색</button>
-        <button :aria-current="workspace === 'analytics' ? 'page' : undefined" @click="changeWorkspace('analytics')">분석</button>
-        <button :aria-current="workspace === 'security' ? 'page' : undefined" @click="changeWorkspace('security')">보안</button>
+        <span class="nav-label" aria-hidden="true">작업 공간</span>
+        <button :aria-current="workspace === 'explore' ? 'page' : undefined" @click="changeWorkspace('explore')"><span class="nav-icon icon-explore" aria-hidden="true" />탐색</button>
+        <button :aria-current="workspace === 'analytics' ? 'page' : undefined" @click="changeWorkspace('analytics')"><span class="nav-icon icon-analytics" aria-hidden="true" />분석</button>
+        <button :aria-current="workspace === 'security' ? 'page' : undefined" @click="changeWorkspace('security')"><span class="nav-icon icon-security" aria-hidden="true" />보안</button>
       </nav>
       <div class="header-actions">
         <span v-if="!active" class="local-label">브라우저 안에서만 분석</span>
@@ -82,6 +90,10 @@ watch(geoOpen, value => {
     </header>
 
     <main id="main">
+      <div v-if="active" class="topbar">
+        <ol aria-label="현재 위치"><li>History Orbit</li><li>{{ workspaceLabels[workspace] }}</li><li v-if="workspace === 'analytics'">{{ analyticsLabels[analyticsView] }}</li></ol>
+        <span class="file-chip" :title="fileName">{{ fileName }}</span>
+      </div>
       <div v-if="error" class="notice error" role="alert"><span>{{ error }}</span><button @click="dismissError">닫기</button></div>
       <HistoryUploadPanel v-if="!active" :reading="reading" :file-progress="fileProgress" :earth-preview="earthPreview" @file="readFile" @demo="load(createDemoHistory(), true)" />
 
@@ -99,17 +111,17 @@ watch(geoOpen, value => {
           </header>
           <p v-if="parseInfo?.rejected" class="compact-warning" role="status">시각을 배치할 수 없는 기록이나 처리 상한을 넘어 확인하지 못한 기록은 잘못된 이동을 피하도록 궤적에서 제외했습니다. 유효 통계는 유지됩니다.</p>
 
-          <div class="explore-stage">
+          <div class="explore-stage" :class="{ 'drawer-open': sideOpen }">
             <section class="globe-panel" aria-label="방문 궤적">
               <div class="globe-toolbar"><span>{{ ready ? '지구본' : '3D 화면 준비 중' }} · 마커 {{ markers.length }}</span><div class="camera-buttons"><button @click="followCamera = false; focus(25, 110, 2.1)">전체 지구</button><button @click="followCamera = false; focus(36.2, 127.5, 0.55)">대한민국</button><button @click="followCamera = false; rotate = !rotate">{{ rotate ? '회전 중지' : '자동 회전' }}</button></div></div>
               <div class="globe-viewport">
-                <OrbitGlobe :markers="markers" :arcs="arcs" :command="cameraCommand" :playing="playing" :speed="speed" :rotate="rotate" @status="motionStatus" @completed="completed" @interact="manualCamera" @select="selectExploreSite" @ready="ready = true; globeAvailable = true" @unsupported="ready = true; globeAvailable = false" />
+                <OrbitGlobe :markers="markers" :arcs="arcs" :command="cameraCommand" :playing="playing" :speed="speed" :rotate="rotate" :trail="trail" :void-point="activeVoid" :past-trails="pastTrails" @status="motionStatus" @completed="completed" @interact="manualCamera" @select="selectExploreSite" @ready="ready = true; globeAvailable = true" @unsupported="ready = true; globeAvailable = false" />
                 <div v-if="!markers.length" class="globe-hint">{{ querying ? '사이트 위치를 찾고 있습니다.' : '위치 설정에서 추정 서버 위치를 표시할 수 있습니다.' }}</div>
                 <div class="current-visit">
                 <span class="current-label">현재 방문</span><strong data-testid="current-domain">{{ current?.domain ?? '선택 기간의 기록 없음' }}</strong>
                 <time v-if="current">{{ timeText(current.timestamp) }} UTC</time>
                 <button v-if="currentGeoDisplay" class="location-summary" :title="currentGeoDisplay.detail" @click="openPanel('info')">{{ currentGeoDisplay.label }}<span v-if="currentGeo?.country"> · {{ currentGeo.country }}</span></button>
-                <span v-else-if="current" class="small warning">위치 미확인</span>
+                <span v-else-if="current" class="small warning">{{ activeVoid && playing ? '위치 미확인 · 보이드로 이동' : '위치 미확인' }}</span>
                 <span v-if="group && group.count > 1" class="small muted">연속 {{ number(group.count) }}회</span>
                 </div>
               </div>
@@ -118,7 +130,7 @@ watch(geoOpen, value => {
                   <span class="small">{{ stateLabels[motion?.state ?? 'IDLE'] }}<template v-if="motion?.kind === 'sequence' && motion.state !== 'MANUAL'"> · {{ motion.distanceKm.toFixed(0) }} km</template></span>
                   <progress aria-label="카메라 모션 진행률" max="1" :value="motion?.activeState === 'DWELLING' ? motion.dwellElapsed / motion.dwellDuration : motion?.progress ?? 0" />
                 </div>
-                <div class="playback-row"><button class="primary play-button" :disabled="!timeline.length || !ready || !globeAvailable" :aria-label="playing ? '일시정지' : '재생'" @click="togglePlay">{{ playing ? 'Ⅱ 일시정지' : '▶ 재생' }}</button><label>속도<select v-model.number="speed" aria-label="재생 속도"><option :value="0.5">0.5×</option><option :value="1">1×</option><option :value="2">2×</option><option :value="4">4×</option></select></label><label class="check"><input v-model="allTrails" type="checkbox"> 전체 궤적</label><span class="playback-count">{{ timeline.length ? cursor + 1 : 0 }} / {{ timeline.length }}</span></div>
+                <div class="playback-row"><button class="primary play-button" :disabled="!timeline.length || !ready || !globeAvailable" :aria-label="playing ? '일시정지' : '재생'" @click="togglePlay">{{ playing ? 'Ⅱ 일시정지' : '▶ 재생' }}</button><label>속도<select v-model.number="speed" aria-label="재생 속도"><option :value="0.5">0.5×</option><option :value="1">1×</option><option :value="2">2×</option><option :value="4">4×</option><option :value="8">8×</option><option :value="16">16×</option><option :value="32">32×</option><option :value="64">64×</option></select></label><label class="check"><input v-model="allTrails" type="checkbox"> 전체 궤적</label><span class="playback-count">{{ timeline.length ? cursor + 1 : 0 }} / {{ timeline.length }}</span></div>
                 <input v-model.number="cursor" aria-label="방문 타임라인" type="range" min="0" :max="Math.max(0, timeline.length - 1)" :disabled="!timeline.length" @input="seekCamera">
                 <div class="timeline-ends"><span>{{ dateText(filtered[0]?.timestamp) }}</span><span>{{ dateText(filtered[filtered.length - 1]?.timestamp) }}</span></div>
                 <details class="playback-more"><summary>시점 이동과 재생 정보</summary><div class="time-jump"><label>시점 이동 (UTC)<input v-model="jumpTime" aria-label="이동 시점" type="datetime-local"></label><button :disabled="!jumpTime" @click="jump">이동</button></div><p class="small muted">재생 속도는 이동과 관찰에 모두 적용됩니다. 원본 방문 순서와 시각은 바뀌지 않습니다.</p></details>

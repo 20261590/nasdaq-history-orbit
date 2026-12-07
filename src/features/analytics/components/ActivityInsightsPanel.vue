@@ -76,7 +76,7 @@ function applyGap() {
           <table class="heatmap"><thead><tr><th scope="col">요일</th><th v-for="hour in hours" :key="hour" scope="col">{{ hour }}</th></tr></thead>
             <tbody><tr v-for="(row, index) in report.weekdayHours" :key="index">
               <th scope="row">{{ weekdays[index] }}요일</th>
-              <td v-for="(count, hour) in row" :key="hour" :style="{ background: `color-mix(in srgb, var(--accent) ${Math.round(count / peak * 28)}%, var(--panel))` }"
+              <td v-for="(count, hour) in row" :key="hour" :style="{ background: `color-mix(in srgb, var(--accent-fill) ${Math.round(count / peak * 28)}%, var(--panel))` }"
                 :aria-label="`${weekdays[index]}요일 ${hour}시 ${number(count)}건`">{{ number(count) }}</td>
             </tr></tbody>
           </table>

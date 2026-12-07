@@ -3,8 +3,8 @@ import type { GeoLocation, HostLocation, LookupProgress, ParseResult, Visit } fr
 import { createDemoHistory, filterVisits, parseHistory, sampleTimeline } from '../../features/history'
 import { LocationEngine, createMockHosts, describeLocation } from '../../features/geolocation'
 import { computeStatistics } from '../../features/analytics'
-import { makeArcs, makeMarkers, playbackGroup } from '../../features/globe'
-import type { CameraCommand, MotionState, MotionStatus, PlaybackGroup } from '../../features/globe'
+import { makeArcs, makeMarkers, playbackGroup, voidPoint } from '../../features/globe'
+import type { CameraCommand, MotionState, MotionStatus, PlaybackGroup, TrailLeg, VoidPoint } from '../../features/globe'
 import { useExclusions } from '../../features/security'
 import type { ExclusionChange } from '../../features/security'
 import { buildShareInput } from '../adapters/share-input'
@@ -41,6 +41,13 @@ export function useHistoryOrbit() {
   const globeAvailable = ref(true)
   const group = shallowRef<PlaybackGroup>()
   const playbackLocation = shallowRef<GeoLocation>()
+  // Playback stops: a known location on the surface, or the void for visits with no location.
+  type Stop = VoidPoint & { readonly void: boolean }
+  const previousStop = shallowRef<Stop>()
+  const currentStop = shallowRef<Stop>()
+  // Recently flown legs, newest first, kept so the route fades out behind the camera.
+  const pastTrails = shallowRef<readonly TrailLeg[]>([])
+  const TRAIL_HISTORY = 4
   const speed = ref(2)
   const allTrails = ref(false)
   const rotate = ref(false)
@@ -95,7 +102,30 @@ export function useHistoryOrbit() {
     const step = Math.max(1, Math.ceil(arcs.length / 400))
     return arcs.filter((_, index) => index % step === 0)
   })
-  const arcs = computed(() => allTrails.value ? completeArcs.value : makeArcs(timeline.value.slice(cursor.value, cursor.value + 2), hosts.value))
+  // While playing, the leg being flown is drawn by the globe in step with the camera instead of a preview arc.
+  const arcs = computed(() => allTrails.value ? completeArcs.value
+    : playing.value ? [] : makeArcs(timeline.value.slice(cursor.value, cursor.value + 2), hosts.value))
+  const trail = computed<TrailLeg | undefined>(() => {
+    const from = previousStop.value
+    const to = currentStop.value
+    if (!from || !to || (from.lat === to.lat && from.lng === to.lng && from.alt === to.alt)) return undefined
+    return {
+      startLat: from.lat, startLng: from.lng, startAlt: from.alt,
+      endLat: to.lat, endLng: to.lng, endAlt: to.alt, void: from.void || to.void,
+    }
+  })
+  // The void stays visible while flying into it and while leaving it.
+  const activeVoid = computed<VoidPoint | undefined>(() =>
+    currentStop.value?.void ? currentStop.value : previousStop.value?.void ? previousStop.value : undefined)
+  const locationOf = (visit: Visit | undefined) =>
+    visit ? hosts.value.find(host => host.hostname === visit.hostname)?.locations[0] : undefined
+  function knownLocationNear(from: number, step: 1 | -1): GeoLocation | undefined {
+    for (let index = from; index >= 0 && index < timeline.value.length; index += step) {
+      const found = locationOf(timeline.value[index])
+      if (found) return found
+    }
+    return undefined
+  }
   const shareInput = computed(() => shareOpen.value && active.value ? buildShareInput(shareAllowed(filtered.value), hosts.value, {
     source: source.value, comparisonVisits: shareAllowed(comparisonVisits.value),
     periods: integrationConfiguration.value.periods,
@@ -123,11 +153,23 @@ export function useHistoryOrbit() {
     if (!selectedGroup) { playing.value = false; return }
     group.value = selectedGroup
     cursor.value = selectedGroup.sampleEnd
-    const location = hosts.value.find(host => host.hostname === selectedGroup.representative.hostname)?.locations[0]
+    const location = locationOf(selectedGroup.representative)
+    let stop: Stop | undefined
+    if (location) stop = { lat: location.latitude, lng: location.longitude, alt: 0, void: false }
+    else {
+      // No location: head for the void between the nearest known places before and after.
+      const point = voidPoint(knownLocationNear(index - 1, -1), knownLocationNear(selectedGroup.sampleEnd + 1, 1))
+      if (point) stop = { ...point, void: true }
+    }
+    const flown = trail.value
+    pastTrails.value = explicit ? [] : flown ? [flown, ...pastTrails.value].slice(0, TRAIL_HISTORY) : pastTrails.value
+    previousStop.value = explicit ? undefined : currentStop.value
+    currentStop.value = stop
     playbackLocation.value = location
     cameraCommand.value = {
       key: cameraCommand.value.key + 1, kind: 'sequence', explicit,
-      ...(location ? { target: { lat: location.latitude, lng: location.longitude, distance: 0.4 } } : {}),
+      // Above 16x the camera watches from afar instead of zooming into every stop.
+      ...(stop ? { target: { lat: stop.lat, lng: stop.lng, distance: speed.value >= 16 ? 1.8 : stop.void ? 1.1 : 0.4 } } : {}),
     }
   }
   function cancelPlayback() {
@@ -135,6 +177,9 @@ export function useHistoryOrbit() {
     finished.value = false
     followCamera.value = true
     group.value = undefined
+    previousStop.value = undefined
+    currentStop.value = undefined
+    pastTrails.value = []
     cameraCommand.value = { key: cameraCommand.value.key + 1, kind: 'cancel', explicit: true }
   }
   function motionStatus(status: MotionStatus) {
@@ -180,6 +225,9 @@ export function useHistoryOrbit() {
     finished.value = false
     group.value = undefined
     playbackLocation.value = undefined
+    previousStop.value = undefined
+    currentStop.value = undefined
+    pastTrails.value = []
     querying.value = false
     visits.value = []
     hosts.value = []
@@ -354,7 +402,7 @@ export function useHistoryOrbit() {
     hosts, hours, integrationConfiguration, jump, jumpTime, light, load, lookup, manualCamera,
     markers, motion, motionStatus, number, openShare, parseInfo, playing, progress, provider,
     querying, readFile, ready, reading, reset, rotate, securityReport, selected, selectedHosts, selectedSite,
-    selectedVisits, shareDialog, shareExcluded, shareInput, shareOpen, siteFilter, source, speed,
+    selectedVisits, trail, activeVoid, pastTrails, shareDialog, shareExcluded, shareInput, shareOpen, siteFilter, source, speed,
     startDate, stateLabels, statistics, timeline, timeText, togglePlay, viewAnalytics,
     viewComparisonPeriod, weekdays, cancelLookup, followCamera, seekCamera, selectSite,
     acceptLocation, geoOpen, locationStatus, withdrawLocation,
