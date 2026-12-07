@@ -69,7 +69,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 let trailDrawn = -1
 const HISTORY_ALPHA = [0.55, 0.38, 0.24, 0.12]
 type TrailPath = { points: ReturnType<typeof trailPoints>; color: string; dash: number; gap: number }
-const dotsFor = (leg: TrailLeg) => Math.min(90, Math.max(8, legAngle(leg) / 1.2))
+const dotsFor = (leg: OrbitArc) => Math.min(90, Math.max(8, legAngle(leg) / 1.2))
 let historyPaths: TrailPath[] = []
 function rebuildHistory() {
   historyPaths = (props.pastTrails ?? []).slice(0, HISTORY_ALPHA.length).map((leg, index) => {
@@ -147,7 +147,6 @@ function updateData() {
   updateMarkerScale(true)
   globe?.pointsData([...props.markers])
   globe?.arcsData([...props.arcs])
-  globe?.arcDashAnimateTime(props.playing && !reduced ? 1600 / props.speed : 0)
 }
 
 function updateMarkerScale(force = false) {
@@ -316,8 +315,10 @@ onMounted(() => {
     .atmosphereColor('#438ca8').atmosphereAltitude(0.14)
     .pointLat('lat').pointLng('lng').pointColor('color').pointRadius('radius')
     .pointAltitude(0.015).pointResolution(10).pointsMerge(true).pointsTransitionDuration(0)
-    .arcColor(() => '#f5d13d').arcAltitudeAutoScale(0.35).arcStroke(0.45)
-    .arcDashLength(0.45).arcDashGap(0.25).arcsTransitionDuration(0)
+    // Preview and full-period arcs are quiet, still dotted lines with the same dot size as the trail.
+    .arcColor(() => 'rgba(245, 209, 61, 0.5)').arcAltitudeAutoScale(0.35).arcStroke(0.3)
+    .arcDashLength(arc => 0.55 / dotsFor(arc as OrbitArc)).arcDashGap(arc => 0.45 / dotsFor(arc as OrbitArc))
+    .arcDashAnimateTime(0).arcsTransitionDuration(0)
     .pathPoints('points').pathPointLat((point: unknown) => (point as number[])[0] ?? 0)
     .pathPointLng((point: unknown) => (point as number[])[1] ?? 0).pathPointAlt((point: unknown) => (point as number[])[2] ?? 0)
     .pathColor('color').pathStroke(0.9).pathResolution(1).pathTransitionDuration(0)

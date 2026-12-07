@@ -65,7 +65,7 @@ describe('statistics domain attribution', () => {
     expect(result).toMatchObject({ rejected: 0, duplicates: 0 })
     expect(stats).toMatchObject({ total: 420, uniqueSites: 14, locatedSites: 12, locationRate: 12 / 14 })
     expect(hosts.filter((host) => host.status === 'unresolved').map((host) => host.hostname))
-      .toEqual(['unknown-orbit.org', 'unmapped-history.dev'])
+      .toEqual(['testsafebrowsing.appspot.com', 'unmapped-history.dev'])
     expect(new Set(hosts.map((host) => host.source))).toEqual(new Set(['mock']))
     expect(stats.countries.map((country) => country.label).sort()).toEqual([
       'Germany', 'India', 'Japan', 'Netherlands', 'Singapore', 'South Korea', 'United Kingdom', 'United States',
@@ -74,7 +74,7 @@ describe('statistics domain attribution', () => {
       id: 'mock-0', url: 'https://www.naver.com/reading/0', timestamp: Date.UTC(2025, 2, 3),
     })
     expect(result.visits.at(-1)).toMatchObject({
-      id: 'mock-419', url: 'https://unknown-orbit.org/reading/5',
+      id: 'mock-419', url: 'https://testsafebrowsing.appspot.com/s/unwanted.html',
       timestamp: Date.UTC(2025, 2, 20, 11),
     })
     expect(createMockHosts(parseHistory([{ url: 'https://newsite.com', timestamp: 1_700_000_000 }]).visits))
