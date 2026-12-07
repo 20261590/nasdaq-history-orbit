@@ -14,8 +14,8 @@ button.primary:hover, .button.primary:hover { background: var(--accent-fill-hove
 a { color: inherit; text-underline-offset: .2em; }
 input, select, textarea { max-width: 100%; min-height: 40px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; background: var(--panel); color: var(--text); caret-color: var(--accent); }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
-input[type="checkbox"] { min-height: auto; width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
-input[type="range"] { width: 100%; padding: 0; border: 0; accent-color: var(--accent); cursor: pointer; }
+input[type="checkbox"] { min-height: auto; width: 18px; height: 18px; accent-color: var(--accent-fill); flex-shrink: 0; }
+input[type="range"] { width: 100%; padding: 0; border: 0; accent-color: var(--accent-fill); cursor: pointer; }
 label { font-size: 14px; }
 label:not(.check,.button) { display: flex; flex-direction: column; gap: 4px; }
 h1, h2, h3, p { margin: 0; }
