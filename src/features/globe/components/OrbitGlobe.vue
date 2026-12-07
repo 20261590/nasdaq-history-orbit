@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import {
-  AmbientLight, Color, DirectionalLight, Mesh, MeshPhongMaterial, PerspectiveCamera,
+  AmbientLight, Color, ConeGeometry, DirectionalLight, Mesh, MeshBasicMaterial, MeshPhongMaterial, PerspectiveCamera,
   Raycaster, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import ThreeGlobe from 'three-globe'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { legAngle, trailPoints } from '../core/globe-data'
 import type { Marker, OrbitArc } from '../core/globe-data'
 import { projectMarkerRadius } from '../core/marker-scale'
 import { createCameraFlight, sampleAutomaticFlight, sampleCameraFlight } from '../core/camera-flight'
@@ -20,6 +21,8 @@ const props = defineProps<{
   playing: boolean
   speed: number
   rotate: boolean
+  /** The leg being flown during playback; drawn in step with the camera. */
+  trail?: OrbitArc
 }>()
 const emit = defineEmits<{
   select: [domain: string]; ready: []; unsupported: []; interact: []
@@ -56,6 +59,45 @@ let previousFrame = 0
 let lastMarkerScaleRadius = 0
 let lastMarkerScaleAt = 0
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+let trailDrawn = -1
+const trailArrow = new Mesh(new ConeGeometry(0.9, 2.6, 12), new MeshBasicMaterial({ color: '#f5d13d' }))
+trailArrow.visible = false
+const coneAxis = new Vector3(0, 1, 0)
+// Grow the playback trail with the camera so the line and the flight move together.
+function drawTrail(progress: number) {
+  if (!globe) return
+  if (!props.trail) {
+    if (trailDrawn !== -1) globe.pathsData([])
+    trailDrawn = -1
+    trailArrow.visible = false
+    return
+  }
+  const step = Math.round(Math.min(1, Math.max(0, progress)) * 100) / 100
+  if (step === trailDrawn) return
+  trailDrawn = step
+  if (step <= 0) { globe.pathsData([]); trailArrow.visible = false; return }
+  const points = trailPoints(props.trail, step)
+  // Keep dots the same size on screen as the line grows: dash sizes are fractions of the drawn path.
+  const dots = Math.min(90, Math.max(8, legAngle(props.trail) / 1.2))
+  globe.pathsData([{ points, dash: 0.55 / dots / step, gap: 0.45 / dots / step }])
+  const head = points[points.length - 1]
+  const before = points[Math.max(0, points.length - 2)]
+  if (!head || !before) { trailArrow.visible = false; return }
+  const tip = globe.getCoords(head[0], head[1], head[2])
+  const back = globe.getCoords(before[0], before[1], before[2])
+  const direction = new Vector3(tip.x - back.x, tip.y - back.y, tip.z - back.z)
+  if (direction.lengthSq() < 1e-12) return
+  trailArrow.position.set(tip.x, tip.y, tip.z)
+  trailArrow.quaternion.setFromUnitVectors(coneAxis, direction.normalize())
+  trailArrow.visible = true
+}
+function trailProgress(): number {
+  const moving = clock.state === 'ACCELERATING' || clock.state === 'CRUISING' || clock.state === 'DECELERATING'
+  if (moving && clock.kind === 'sequence') return motionProgress(clock.progress)
+  if (clock.state === 'PAUSED' || clock.state === 'MANUAL') return Math.max(0, trailDrawn)
+  return 1
+}
 
 function updateData() {
   updateMarkerScale(true)
@@ -164,6 +206,7 @@ function applyCommand(initial = false) {
 }
 
 watch(() => [props.markers, props.arcs, props.playing, props.speed], updateData)
+watch(() => props.trail, () => { trailDrawn = -1; drawTrail(props.trail ? trailProgress() : 0) })
 watch(() => props.command, () => applyCommand(), { flush: 'sync' })
 watch(() => props.playing, playing => {
   previousFrame = 0
@@ -224,7 +267,12 @@ onMounted(() => {
     .pointAltitude(0.015).pointResolution(10).pointsMerge(true).pointsTransitionDuration(0)
     .arcColor(() => '#f5d13d').arcAltitudeAutoScale(0.35).arcStroke(0.45)
     .arcDashLength(0.45).arcDashGap(0.25).arcsTransitionDuration(0)
+    .pathPoints('points').pathPointLat((point: unknown) => (point as number[])[0] ?? 0)
+    .pathPointLng((point: unknown) => (point as number[])[1] ?? 0).pathPointAlt((point: unknown) => (point as number[])[2] ?? 0)
+    .pathColor(() => '#f5d13d').pathStroke(0.9).pathResolution(1).pathTransitionDuration(0)
+    .pathDashLength('dash').pathDashGap('gap')
   globe.globeMaterial(new MeshPhongMaterial({ color: '#8daecb', shininess: 6 }))
+  globe.add(trailArrow)
   scene.add(globe, new AmbientLight(0xffffff, 2))
   const light = new DirectionalLight(0xc7e8ff, 2)
   light.position.set(-150, 100, 250)
@@ -285,6 +333,7 @@ onMounted(() => {
     controls.autoRotate = props.rotate && !reduced && !controlled
     if (controlled) camera.lookAt(0, 0, 0)
     else controls.update()
+    drawTrail(trailProgress())
     renderer.render(scene, camera)
     updateMarkerScale()
     // Dwell begins only after the exact endpoint has actually been rendered.

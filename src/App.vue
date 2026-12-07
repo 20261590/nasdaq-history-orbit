@@ -25,7 +25,7 @@ const {
   selectedHosts, selectedSite, selectedVisits, shareDialog, shareExcluded, shareInput, shareOpen,
   siteFilter, source, speed, startDate, stateLabels, statistics, timeline, timeText, togglePlay,
   viewAnalytics, viewComparisonPeriod, weekdays, cancelLookup, seekCamera, selectSite,
-  acceptLocation, geoOpen, locationStatus, withdrawLocation,
+  acceptLocation, geoOpen, locationStatus, withdrawLocation, trail,
 } = useHistoryOrbit()
 
 const workspaceLabels: Record<Workspace, string> = { explore: '탐색', analytics: '분석', security: '보안' }
@@ -115,7 +115,7 @@ watch(geoOpen, value => {
             <section class="globe-panel" aria-label="방문 궤적">
               <div class="globe-toolbar"><span>{{ ready ? '지구본' : '3D 화면 준비 중' }} · 마커 {{ markers.length }}</span><div class="camera-buttons"><button @click="followCamera = false; focus(25, 110, 2.1)">전체 지구</button><button @click="followCamera = false; focus(36.2, 127.5, 0.55)">대한민국</button><button @click="followCamera = false; rotate = !rotate">{{ rotate ? '회전 중지' : '자동 회전' }}</button></div></div>
               <div class="globe-viewport">
-                <OrbitGlobe :markers="markers" :arcs="arcs" :command="cameraCommand" :playing="playing" :speed="speed" :rotate="rotate" @status="motionStatus" @completed="completed" @interact="manualCamera" @select="selectExploreSite" @ready="ready = true; globeAvailable = true" @unsupported="ready = true; globeAvailable = false" />
+                <OrbitGlobe :markers="markers" :arcs="arcs" :command="cameraCommand" :playing="playing" :speed="speed" :rotate="rotate" :trail="trail" @status="motionStatus" @completed="completed" @interact="manualCamera" @select="selectExploreSite" @ready="ready = true; globeAvailable = true" @unsupported="ready = true; globeAvailable = false" />
                 <div v-if="!markers.length" class="globe-hint">{{ querying ? '사이트 위치를 찾고 있습니다.' : '위치 설정에서 추정 서버 위치를 표시할 수 있습니다.' }}</div>
                 <div class="current-visit">
                 <span class="current-label">현재 방문</span><strong data-testid="current-domain">{{ current?.domain ?? '선택 기간의 기록 없음' }}</strong>
@@ -130,7 +130,7 @@ watch(geoOpen, value => {
                   <span class="small">{{ stateLabels[motion?.state ?? 'IDLE'] }}<template v-if="motion?.kind === 'sequence' && motion.state !== 'MANUAL'"> · {{ motion.distanceKm.toFixed(0) }} km</template></span>
                   <progress aria-label="카메라 모션 진행률" max="1" :value="motion?.activeState === 'DWELLING' ? motion.dwellElapsed / motion.dwellDuration : motion?.progress ?? 0" />
                 </div>
-                <div class="playback-row"><button class="primary play-button" :disabled="!timeline.length || !ready || !globeAvailable" :aria-label="playing ? '일시정지' : '재생'" @click="togglePlay">{{ playing ? 'Ⅱ 일시정지' : '▶ 재생' }}</button><label>속도<select v-model.number="speed" aria-label="재생 속도"><option :value="0.5">0.5×</option><option :value="1">1×</option><option :value="2">2×</option><option :value="4">4×</option><option :value="8">8×</option><option :value="16">16×</option></select></label><label class="check"><input v-model="allTrails" type="checkbox"> 전체 궤적</label><span class="playback-count">{{ timeline.length ? cursor + 1 : 0 }} / {{ timeline.length }}</span></div>
+                <div class="playback-row"><button class="primary play-button" :disabled="!timeline.length || !ready || !globeAvailable" :aria-label="playing ? '일시정지' : '재생'" @click="togglePlay">{{ playing ? 'Ⅱ 일시정지' : '▶ 재생' }}</button><label>속도<select v-model.number="speed" aria-label="재생 속도"><option :value="0.5">0.5×</option><option :value="1">1×</option><option :value="2">2×</option><option :value="4">4×</option><option :value="8">8×</option><option :value="16">16×</option><option :value="32">32×</option><option :value="64">64×</option></select></label><label class="check"><input v-model="allTrails" type="checkbox"> 전체 궤적</label><span class="playback-count">{{ timeline.length ? cursor + 1 : 0 }} / {{ timeline.length }}</span></div>
                 <input v-model.number="cursor" aria-label="방문 타임라인" type="range" min="0" :max="Math.max(0, timeline.length - 1)" :disabled="!timeline.length" @input="seekCamera">
                 <div class="timeline-ends"><span>{{ dateText(filtered[0]?.timestamp) }}</span><span>{{ dateText(filtered[filtered.length - 1]?.timestamp) }}</span></div>
                 <details class="playback-more"><summary>시점 이동과 재생 정보</summary><div class="time-jump"><label>시점 이동 (UTC)<input v-model="jumpTime" aria-label="이동 시점" type="datetime-local"></label><button :disabled="!jumpTime" @click="jump">이동</button></div><p class="small muted">재생 속도는 이동과 관찰에 모두 적용됩니다. 원본 방문 순서와 시각은 바뀌지 않습니다.</p></details>

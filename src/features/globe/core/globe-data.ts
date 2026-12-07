@@ -53,3 +53,45 @@ export function makeArcs(visits: readonly Visit[], hosts: readonly HostLocation[
   }
   return arcs
 }
+
+export type TrailPoint = readonly [lat: number, lng: number, altitude: number]
+
+const toRadians = Math.PI / 180
+
+/**
+ * Points along the great circle from an arc's start toward its end, stopping at `upTo` (0–1)
+ * of the way. The path lifts slightly off the surface in the middle so it reads as a route.
+ */
+/** Great-circle angle between an arc's endpoints, in degrees. */
+export function legAngle(arc: OrbitArc): number {
+  const [aLat, aLng, bLat, bLng] = [arc.startLat, arc.startLng, arc.endLat, arc.endLng].map(value => value * toRadians) as [number, number, number, number]
+  const cosine = Math.sin(aLat) * Math.sin(bLat) + Math.cos(aLat) * Math.cos(bLat) * Math.cos(bLng - aLng)
+  return Math.acos(Math.min(1, Math.max(-1, cosine))) / toRadians
+}
+
+export function trailPoints(arc: OrbitArc, upTo: number, segments = 64): TrailPoint[] {
+  const vector = (lat: number, lng: number) => [
+    Math.cos(lat * toRadians) * Math.cos(lng * toRadians),
+    Math.cos(lat * toRadians) * Math.sin(lng * toRadians),
+    Math.sin(lat * toRadians),
+  ] as const
+  const a = vector(arc.startLat, arc.startLng)
+  const b = vector(arc.endLat, arc.endLng)
+  const angle = Math.acos(Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])))
+  const lift = Math.min(0.15, angle * 0.1)
+  const end = Math.min(1, Math.max(0, upTo))
+  const count = Math.max(1, Math.ceil(end * segments))
+  const points: TrailPoint[] = []
+  for (let index = 0; index <= count; index++) {
+    const fraction = (index / count) * end
+    let x: number, y: number, z: number
+    if (angle < 1e-9) [x, y, z] = a
+    else {
+      const wa = Math.sin((1 - fraction) * angle) / Math.sin(angle)
+      const wb = Math.sin(fraction * angle) / Math.sin(angle)
+      x = wa * a[0] + wb * b[0]; y = wa * a[1] + wb * b[1]; z = wa * a[2] + wb * b[2]
+    }
+    points.push([Math.asin(Math.max(-1, Math.min(1, z))) / toRadians, Math.atan2(y, x) / toRadians, Math.sin(Math.PI * fraction) * lift])
+  }
+  return points
+}

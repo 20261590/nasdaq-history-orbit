@@ -4,7 +4,7 @@ import { createDemoHistory, filterVisits, parseHistory, sampleTimeline } from '.
 import { LocationEngine, createMockHosts, describeLocation } from '../../features/geolocation'
 import { computeStatistics } from '../../features/analytics'
 import { makeArcs, makeMarkers, playbackGroup } from '../../features/globe'
-import type { CameraCommand, MotionState, MotionStatus, PlaybackGroup } from '../../features/globe'
+import type { CameraCommand, MotionState, MotionStatus, OrbitArc, PlaybackGroup } from '../../features/globe'
 import { useExclusions } from '../../features/security'
 import type { ExclusionChange } from '../../features/security'
 import { buildShareInput } from '../adapters/share-input'
@@ -41,6 +41,7 @@ export function useHistoryOrbit() {
   const globeAvailable = ref(true)
   const group = shallowRef<PlaybackGroup>()
   const playbackLocation = shallowRef<GeoLocation>()
+  const previousLocation = shallowRef<GeoLocation>()
   const speed = ref(2)
   const allTrails = ref(false)
   const rotate = ref(false)
@@ -95,7 +96,15 @@ export function useHistoryOrbit() {
     const step = Math.max(1, Math.ceil(arcs.length / 400))
     return arcs.filter((_, index) => index % step === 0)
   })
-  const arcs = computed(() => allTrails.value ? completeArcs.value : makeArcs(timeline.value.slice(cursor.value, cursor.value + 2), hosts.value))
+  // While playing, the leg being flown is drawn by the globe in step with the camera instead of a preview arc.
+  const arcs = computed(() => allTrails.value ? completeArcs.value
+    : playing.value ? [] : makeArcs(timeline.value.slice(cursor.value, cursor.value + 2), hosts.value))
+  const trail = computed<OrbitArc | undefined>(() => {
+    const from = previousLocation.value
+    const to = playbackLocation.value
+    if (!from || !to || (from.latitude === to.latitude && from.longitude === to.longitude)) return undefined
+    return { startLat: from.latitude, startLng: from.longitude, endLat: to.latitude, endLng: to.longitude }
+  })
   const shareInput = computed(() => shareOpen.value && active.value ? buildShareInput(shareAllowed(filtered.value), hosts.value, {
     source: source.value, comparisonVisits: shareAllowed(comparisonVisits.value),
     periods: integrationConfiguration.value.periods,
@@ -124,6 +133,7 @@ export function useHistoryOrbit() {
     group.value = selectedGroup
     cursor.value = selectedGroup.sampleEnd
     const location = hosts.value.find(host => host.hostname === selectedGroup.representative.hostname)?.locations[0]
+    previousLocation.value = explicit ? undefined : playbackLocation.value
     playbackLocation.value = location
     cameraCommand.value = {
       key: cameraCommand.value.key + 1, kind: 'sequence', explicit,
@@ -135,6 +145,7 @@ export function useHistoryOrbit() {
     finished.value = false
     followCamera.value = true
     group.value = undefined
+    previousLocation.value = undefined
     cameraCommand.value = { key: cameraCommand.value.key + 1, kind: 'cancel', explicit: true }
   }
   function motionStatus(status: MotionStatus) {
@@ -180,6 +191,7 @@ export function useHistoryOrbit() {
     finished.value = false
     group.value = undefined
     playbackLocation.value = undefined
+    previousLocation.value = undefined
     querying.value = false
     visits.value = []
     hosts.value = []
@@ -354,7 +366,7 @@ export function useHistoryOrbit() {
     hosts, hours, integrationConfiguration, jump, jumpTime, light, load, lookup, manualCamera,
     markers, motion, motionStatus, number, openShare, parseInfo, playing, progress, provider,
     querying, readFile, ready, reading, reset, rotate, securityReport, selected, selectedHosts, selectedSite,
-    selectedVisits, shareDialog, shareExcluded, shareInput, shareOpen, siteFilter, source, speed,
+    selectedVisits, trail, shareDialog, shareExcluded, shareInput, shareOpen, siteFilter, source, speed,
     startDate, stateLabels, statistics, timeline, timeText, togglePlay, viewAnalytics,
     viewComparisonPeriod, weekdays, cancelLookup, followCamera, seekCamera, selectSite,
     acceptLocation, geoOpen, locationStatus, withdrawLocation,

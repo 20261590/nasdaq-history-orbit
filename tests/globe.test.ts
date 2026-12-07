@@ -60,3 +60,25 @@ describe('faithful globe connections', () => {
     expect(projectMarkerRadius(active, 140, 100, 600, 40).screenRadiusPx).toBeLessThanOrEqual(7)
   })
 })
+
+describe('playback trail', () => {
+  it('follows the great circle and stops at the requested fraction', async () => {
+    const { trailPoints } = await import('../src/features/globe/core/globe-data')
+    const arc = { startLat: 0, startLng: 0, endLat: 0, endLng: 90 }
+    const full = trailPoints(arc, 1, 8)
+    expect(full[0]?.[0]).toBeCloseTo(0)
+    expect(full[0]?.[1]).toBeCloseTo(0)
+    expect(full.at(-1)?.[1]).toBeCloseTo(90)
+    expect(full.at(-1)?.[2]).toBeCloseTo(0)
+    const half = trailPoints(arc, 0.5, 8)
+    expect(half.at(-1)?.[1]).toBeCloseTo(45)
+    expect(half.at(-1)?.[2]).toBeGreaterThan(0)
+    expect(trailPoints(arc, 0, 8)).toHaveLength(2)
+  })
+
+  it('measures the leg as a great-circle angle', async () => {
+    const { legAngle } = await import('../src/features/globe/core/globe-data')
+    expect(legAngle({ startLat: 0, startLng: 0, endLat: 0, endLng: 90 })).toBeCloseTo(90)
+    expect(legAngle({ startLat: 37.5, startLng: 127, endLat: 37.5, endLng: 127 })).toBeCloseTo(0)
+  })
+})
