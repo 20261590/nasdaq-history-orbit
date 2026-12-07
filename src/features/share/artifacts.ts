@@ -29,15 +29,15 @@ export async function generateQrPng(url: string): Promise<Blob> {
   for (const errorCorrectionLevel of ['H', 'Q', 'M', 'L'] as const) {
     try {
       const dataUrl = await QRCode.toDataURL(url, {
-        type: 'image/png',
-        width: 320,
-        margin: 4,
-        errorCorrectionLevel,
-        color: {
-          dark: '#0c0c0d',
-          light: '#ffffff',
-        },
-      })
+    type: 'image/png',
+    width: 640,
+    margin: 4,
+    errorCorrectionLevel: 'L',
+    color: {
+      dark: '#0f172a',
+      light: '#ffffff',
+    },
+  })
       return dataUrlToBlob(dataUrl)
     } catch {
       // Retry dense payloads with the next available correction level.
