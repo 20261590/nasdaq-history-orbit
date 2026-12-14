@@ -16,9 +16,6 @@ export function useHistoryOrbit() {
   const { analysisVisits, analysisExcluded, shareExcluded, report: securityReport, change: changeExclusion, shareAllowed } = useExclusions(visits)
   const reputation = useReputation(analysisVisits, computed(() => securityReport.value.rows))
   const { threatOrders, threatDomains } = reputation
-  // A chosen file, or the demo, waits here until the Google check consent prompt is answered.
-  const pendingFile = shallowRef<File | 'demo'>()
-  const reputationPromptOpen = ref(false)
   const hosts = shallowRef<readonly HostLocation[]>([])
   const parseInfo = shallowRef<ParseResult>()
   const error = ref('')
@@ -290,17 +287,11 @@ export function useHistoryOrbit() {
       error.value = reason instanceof Error ? reason.message : '방문기록을 읽을 수 없습니다.'
     }
   }
-  async function readFile(file?: File, consentAnswered = false) {
+  async function readFile(file?: File) {
     if (!file) return
     error.value = ''
     if (file.size > 20 * 1024 * 1024) { error.value = '파일 크기 제한은 20 MB입니다.'; return }
     if (!file.name.toLowerCase().endsWith('.json')) { error.value = 'JSON 파일을 선택해 주세요.'; return }
-    // Ask for the Google check before anything is read, so the check can start as soon as the history loads.
-    if (!consentAnswered && !reputation.consent.value) {
-      pendingFile.value = file
-      reputationPromptOpen.value = true
-      return
-    }
     reset()
     const run = generation
     reading.value = true
@@ -326,27 +317,7 @@ export function useHistoryOrbit() {
       error.value = reason instanceof SyntaxError ? '올바른 JSON이 아닙니다. 파일의 구문을 확인해 주세요.' : reason instanceof Error ? reason.message : '파일 읽기 실패'
     } finally { if (run === generation) reading.value = false }
   }
-  function answerReputation(accepted: boolean) {
-    const file = pendingFile.value
-    pendingFile.value = undefined
-    reputationPromptOpen.value = false
-    if (accepted) reputation.accept()
-    if (file === 'demo') loadDemo(true)
-    else void readFile(file, true)
-  }
-  // The demo asks for the same Google check consent as an uploaded file.
-  function loadDemo(consentAnswered = false) {
-    if (!consentAnswered && !reputation.consent.value) {
-      pendingFile.value = 'demo'
-      reputationPromptOpen.value = true
-      return
-    }
-    load(createDemoHistory(), true)
-  }
-  function cancelUpload() {
-    pendingFile.value = undefined
-    reputationPromptOpen.value = false
-  }
+  function loadDemo() { load(createDemoHistory(), true) }
   function chooseFile(event: Event) {
     if (event.target instanceof HTMLInputElement) void readFile(event.target.files?.[0])
   }
@@ -452,6 +423,6 @@ export function useHistoryOrbit() {
     startDate, stateLabels, statistics, timeline, timeText, togglePlay, viewAnalytics,
     viewComparisonPeriod, weekdays, cancelLookup, followCamera, seekCamera, selectSite,
     acceptLocation, geoOpen, locationStatus, withdrawLocation,
-    reputation, reputationPromptOpen, loadDemo, reputationStatus, answerReputation, cancelUpload, currentThreat,
+    reputation, loadDemo, reputationStatus, currentThreat,
   }
 }

@@ -8,7 +8,7 @@ const dragging = ref(false)
 function chooseFile(event: Event) {
   if (!(event.target instanceof HTMLInputElement)) return
   emit('file', event.target.files?.[0])
-  // Allow choosing the same file again after the upload was cancelled at the consent prompt.
+  // Allow choosing the same file again after validation fails or a new analysis starts.
   event.target.value = ''
 }
 function drop(event: DragEvent) {
