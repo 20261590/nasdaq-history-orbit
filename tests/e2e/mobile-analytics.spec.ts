@@ -77,7 +77,7 @@ test.describe('mobile analytics disclosure', () => {
       name: 'keyboard.json', mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify([{ url: 'https://example.com/path', timestamp: '2026-11-10T09:00:00Z' }])),
     })
-    const location = page.getByRole('dialog', { name: '사이트 위치 표시' })
+    const location = page.getByRole('dialog', { name: '외부 조회 동의' })
     await expect(location).toBeVisible()
     const locationDisclosure = location.locator(':scope > p').filter({ hasText: 'Google DNS' })
     await expect(locationDisclosure).toBeVisible()
@@ -121,7 +121,7 @@ test('comparison cards preserve every value and long domain across responsive wi
       { url: 'https://example.org/other', timestamp: '2026-11-10T11:00:00Z' },
     ])),
   })
-  await page.getByRole('button', { name: '나중에', exact: true }).click()
+  await page.getByRole('button', { name: '외부 조회 없이 계속', exact: true }).click()
   await page.getByRole('button', { name: '분석', exact: true }).click()
   await page.getByRole('tab', { name: '기간 비교', exact: true }).click()
   await page.getByText('사이트 순위와 점유율', { exact: true }).click()

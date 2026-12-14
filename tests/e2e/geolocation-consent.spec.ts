@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 const historyFor = (hostname: string) => [{ url: `https://${hostname}/private`, timestamp: '2026-11-10T09:00:00Z' }]
-const consentDialog = (page: Page) => page.getByRole('dialog', { name: '사이트 위치 표시' })
+const consentDialog = (page: Page) => page.getByRole('dialog', { name: '외부 조회 동의' })
+const locationDialog = (page: Page) => page.getByRole('dialog', { name: '사이트 위치 표시' })
 
 async function upload(page: Page, records: unknown = historyFor('example.com')) {
   await page.getByTestId('file-upload').setInputFiles({
@@ -22,6 +23,9 @@ async function wire(page: Page) {
   await page.route('https://get.geojs.io/**', route => route.fulfill({ json: {
     ip: '8.8.8.8', country: 'United States', country_code: 'US', latitude: 37, longitude: -122,
   } }))
+  await page.route('https://safebrowsing.googleapis.com/**', route => route.fulfill({
+    body: '', contentType: 'application/x-protobuf',
+  }))
   return requests
 }
 
@@ -31,17 +35,16 @@ test('first real upload prompts automatically and starts lookup with one accepta
   await upload(page)
   await expect(consentDialog(page)).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(1)
-  await expect(page.getByRole('dialog', { name: 'Google 위험 검사' })).toHaveCount(0)
   expect(requests).toEqual([])
   await consentDialog(page).getByRole('button', { name: '동의하고 시작' }).click()
   await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '1')
-  await expect(consentDialog(page).getByRole('status')).toContainText('성공 1')
+  await expect(locationDialog(page).getByRole('status')).toContainText('성공 1')
   expect(requests.filter(url => url.includes('dns.google'))).toHaveLength(2)
   expect(requests.filter(url => url.includes('get.geojs'))).toHaveLength(1)
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0])
 })
 
-for (const dismissal of ['나중에', 'Escape'] as const) {
+for (const dismissal of ['외부 조회 없이 계속', 'Escape'] as const) {
   test(`${dismissal} leaves local workspaces usable without external requests`, async ({ page }) => {
     const requests = await wire(page)
     await page.goto('/')
@@ -65,24 +68,25 @@ test('consent survives new analysis, does not repeat on navigation, and expires 
   await page.goto('/')
   await upload(page)
   await consentDialog(page).getByRole('button', { name: '동의하고 시작' }).click()
-  await expect(consentDialog(page).getByRole('status')).toContainText('성공 1')
-  await consentDialog(page).getByRole('button', { name: '위치 안내 닫기' }).click()
+  await expect(locationDialog(page).getByRole('status')).toContainText('성공 1')
+  await locationDialog(page).getByRole('button', { name: '위치 안내 닫기' }).click()
   for (const name of ['분석', '보안', '탐색']) await page.getByRole('button', { name, exact: true }).click()
   await page.getByRole('button', { name: '위치 설정', exact: true }).click()
-  await expect(consentDialog(page).getByRole('button', { name: '동의 철회' })).toBeVisible()
-  expect(requests).toHaveLength(3)
-  await consentDialog(page).getByRole('button', { name: '위치 안내 닫기' }).click()
+  await expect(locationDialog(page).getByRole('button', { name: '동의 철회' })).toBeVisible()
+  expect(requests.filter(url => /dns\.google|get\.geojs/u.test(url))).toHaveLength(3)
+  expect(requests.filter(url => url.includes('safebrowsing'))).toHaveLength(1)
+  await locationDialog(page).getByRole('button', { name: '위치 안내 닫기' }).click()
   await page.getByRole('button', { name: '새 분석', exact: true }).click()
   await upload(page, historyFor('wikipedia.org'))
   await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '1')
   await expect(page.getByRole('button', { name: '위치 설정', exact: true })).toBeVisible()
   await expect(consentDialog(page)).not.toBeVisible()
-  expect(requests).toHaveLength(6)
-  expect(requests.filter(url => url.includes('safebrowsing'))).toEqual([])
+  expect(requests.filter(url => /dns\.google|get\.geojs/u.test(url))).toHaveLength(6)
+  expect(requests.filter(url => url.includes('safebrowsing'))).toHaveLength(2)
   await page.reload()
   await upload(page)
   await expect(consentDialog(page)).toBeVisible()
-  expect(requests).toHaveLength(6)
+  expect(requests).toHaveLength(8)
 })
 
 test('withdrawal stops automatic lookup on the next upload', async ({ page }) => {
@@ -90,14 +94,15 @@ test('withdrawal stops automatic lookup on the next upload', async ({ page }) =>
   await page.goto('/')
   await upload(page)
   await consentDialog(page).getByRole('button', { name: '동의하고 시작' }).click()
-  await expect(consentDialog(page).getByRole('status')).toContainText('성공 1')
-  await consentDialog(page).getByRole('button', { name: '동의 철회' }).click()
-  await consentDialog(page).getByRole('button', { name: '위치 안내 닫기' }).click()
+  await expect(locationDialog(page).getByRole('status')).toContainText('성공 1')
+  await locationDialog(page).getByRole('button', { name: '동의 철회' }).click()
+  await locationDialog(page).getByRole('button', { name: '위치 안내 닫기' }).click()
   await page.getByRole('button', { name: '새 분석', exact: true }).click()
   await upload(page, historyFor('wikipedia.org'))
   await expect(consentDialog(page)).toBeVisible()
   await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '0')
-  expect(requests).toHaveLength(3)
+  expect(requests.filter(url => /dns\.google|get\.geojs/u.test(url))).toHaveLength(3)
+  expect(requests.filter(url => url.includes('safebrowsing'))).toHaveLength(2)
 })
 
 for (const action of ['새 분석', '조회 취소', '동의 철회'] as const) {
@@ -128,7 +133,7 @@ for (const action of ['새 분석', '조회 취소', '동의 철회'] as const) 
     const aborted = page.waitForEvent('requestfailed', {
       predicate: request => request.url().includes('get.geojs.io'),
     })
-    if (action === '새 분석') await consentDialog(page).getByRole('button', { name: '위치 안내 닫기' }).click()
+    if (action === '새 분석') await locationDialog(page).getByRole('button', { name: '위치 안내 닫기' }).click()
     await page.getByRole('button', { name: action, exact: true }).click()
     await aborted
     release()
@@ -140,7 +145,7 @@ for (const action of ['새 분석', '조회 취소', '동의 철회'] as const) 
       await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '1')
     } else {
       await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '0')
-      await expect(consentDialog(page).getByRole('button', {
+      await expect(locationDialog(page).getByRole('button', {
         name: action === '동의 철회' ? '동의하고 시작' : '미확인 재시도',
       })).toBeVisible()
     }
@@ -158,13 +163,13 @@ test('failed automatic lookup waits for an explicit retry', async ({ page }) => 
   await page.goto('/')
   await upload(page)
   await consentDialog(page).getByRole('button', { name: '동의하고 시작' }).click()
-  await expect(consentDialog(page).getByRole('status')).toContainText('실패 1')
+  await expect(locationDialog(page).getByRole('status')).toContainText('실패 1')
   await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '0')
   expect(requests.filter(url => url.includes('get.geojs'))).toHaveLength(1)
   unavailable = false
-  await consentDialog(page).getByRole('button', { name: '미확인 재시도' }).click()
+  await locationDialog(page).getByRole('button', { name: '미확인 재시도' }).click()
   await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '1')
-  await expect(consentDialog(page).getByRole('status')).toContainText('성공 1')
+  await expect(locationDialog(page).getByRole('status')).toContainText('성공 1')
   expect(requests.filter(url => url.includes('get.geojs'))).toHaveLength(2)
 })
 

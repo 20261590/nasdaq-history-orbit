@@ -28,8 +28,9 @@
 - 입력: `Visit[]` 또는 그 hostname 집합과 사용자 동의 상태.
 - 출력: `HostLocation[]`, `LookupProgress`.
 - 공개 API: `LocationEngine`, `parseDns`, `parseGeo`, `describeLocation`, `createMockHosts`, `GeolocationPanel`.
-- 유효한 실제 업로드 후 App이 최초 동의창을 연다. `동의하고 시작`은 동의와 조회를 함께 실행하며, 같은 앱 세션의 후속 업로드는 기존 동의로 자동 조회한다.
-- 동의는 메모리에만 보관하고 새 분석과 독립적으로 유지한다. 새로고침 또는 명시적 철회로 해제하며 Safe Browsing 동의와 공유하지 않는다.
+- 유효한 실제 업로드 후 App이 위치 조회와 Safe Browsing 위험 검사를 함께 설명하는 단일 동의창을 연다. `동의하고 시작`은 두 동의를 각각 부여하고 두 조회를 함께 실행한다.
+- `외부 조회 없이 계속`은 어느 외부 요청도 시작하지 않는다. 이후 위치 설정과 보안 화면에서 각 기능을 별도로 시작하거나 철회할 수 있다.
+- 동의는 메모리에만 보관하고 새 분석과 독립적으로 유지한다. 같은 앱 세션의 후속 업로드는 허용된 조회를 자동 실행하며 새로고침 또는 명시적 철회로 해제한다.
 - App이 분석별 generation과 AbortController로 이전 파일·조회 결과를 격리한다. 취소와 철회는 이후 응답 반영을 막으며 캐시는 새 분석마다 교체한다.
 - `GeolocationPanel`은 `provider` 변경과 `accept`, `later`, `withdraw`, `lookup`, `cancel` 이벤트를 제공한다. 패널을 여는 것만으로 외부 요청을 실행하지 않는다.
 

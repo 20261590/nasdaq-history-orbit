@@ -28,7 +28,7 @@ test('workspace navigation preserves timeline, filters and globe state', async (
   await expect(drawer.getByLabel('시작일')).toHaveValue('2025-03-05')
 })
 
-test('external lookups stay gated behind separate accessible consent dialogs', async ({ page }) => {
+test('upload combines external consent while later settings remain independently accessible', async ({ page }) => {
   const external: string[] = []
   page.on('request', request => {
     if (/dns\.google|get\.geojs|safebrowsing\.googleapis/.test(request.url())) external.push(request.url())
@@ -39,15 +39,22 @@ test('external lookups stay gated behind separate accessible consent dialogs', a
     buffer: Buffer.from(JSON.stringify([{ url: 'https://example.com/path', timestamp: '2026-11-10T09:00:00Z' }])),
   })
   const locationButton = page.getByRole('button', { name: '위치 설정', exact: true })
+  const combinedDialog = page.getByRole('dialog', { name: '외부 조회 동의' })
+  await expect(combinedDialog).toBeVisible()
+  await expect(combinedDialog).toContainText('Google DNS')
+  await expect(combinedDialog).toContainText('Google Safe Browsing')
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  expect(external).toEqual([])
+  await combinedDialog.getByRole('button', { name: '외부 조회 없이 계속' }).click()
+
   const locationDialog = page.getByRole('dialog', { name: '사이트 위치 표시' })
+  await expect(locationDialog).not.toBeVisible()
+  await locationButton.click()
   await expect(locationDialog).toBeVisible()
   await expect(locationDialog).toContainText('외부 서비스를 사용합니다')
   await locationDialog.getByText('자세히 보기', { exact: true }).click()
   await expect(locationDialog).toContainText('Google DNS에 hostname')
   expect(external).toEqual([])
-  await page.getByRole('button', { name: '위치 안내 닫기' }).click()
-  await locationButton.click()
-  await expect(locationDialog).toBeVisible()
   await page.getByRole('button', { name: '위치 안내 닫기' }).click()
   await expect(locationButton).toBeFocused()
 

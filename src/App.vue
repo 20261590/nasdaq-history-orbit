@@ -27,9 +27,11 @@ const {
   siteFilter, source, speed, startDate, stateLabels, statistics, timeline, timeText, togglePlay,
   viewAnalytics, viewComparisonPeriod, weekdays, cancelLookup, seekCamera, selectSite,
   acceptLocation, geoOpen, locationStatus, withdrawLocation, trail, activeVoid, pastTrails,
+  acceptExternalConsent, combinedConsentPrompt, dismissGeoPrompt,
   reputation, loadDemo, reputationStatus, currentThreat,
 } = useHistoryOrbit()
 provide(reputationKey, reputation)
+const { personalApiKey: reputationKeyInput, hasDeploymentKey: reputationDeploymentKey, apiKeySelection: reputationKeySelection } = reputation
 
 const workspaceLabels: Record<Workspace, string> = { explore: '탐색', analytics: '분석', security: '보안' }
 const analyticsLabels: Record<AnalyticsView, string> = { overview: '개요', patterns: '패턴', comparison: '기간 비교' }
@@ -58,6 +60,10 @@ function selectExploreSite(domain: string) {
 }
 function startLookup(retryFailed: boolean) {
   void lookup(retryFailed)
+}
+function openLocationSettings() {
+  combinedConsentPrompt.value = false
+  geoOpen.value = true
 }
 function showComparisonPeriod(period: DayRange) {
   viewComparisonPeriod(period)
@@ -107,7 +113,7 @@ watch(geoOpen, value => {
             <div class="workspace-actions">
               <span class="source-tag" :class="{ mock: source === 'mock' }" role="status">{{ locationStatus }}</span>
               <span class="source-tag" :class="{ threat: reputation.counts.value.KNOWN_THREAT > 0 }" data-testid="reputation-status" role="status">{{ reputationStatus }}</span>
-              <button ref="locationButton" @click="geoOpen = true">위치 설정</button>
+              <button ref="locationButton" @click="openLocationSettings">위치 설정</button>
               <button :aria-expanded="sideOpen && explorePanel === 'filters'" @click="openPanel('filters')">필터</button>
               <button :aria-expanded="sideOpen && explorePanel === 'sites'" @click="openPanel('sites')">사이트</button>
               <button aria-label="지구본 정보" :aria-expanded="sideOpen && explorePanel === 'info'" @click="openPanel('info')">정보</button>
@@ -153,7 +159,7 @@ watch(geoOpen, value => {
                 <ol class="ranking-list"><li v-for="(site, index) in statistics.sites.slice(0, 10)" :key="site.domain"><button class="rank-button" :class="{ selected: selected === site.domain }" :aria-pressed="selected === site.domain" @click="selectSite(site.domain)"><span class="rank-number">{{ String(index + 1).padStart(2, '0') }}</span><span class="rank-content"><span class="rank-title">{{ site.domain }}</span><span class="rank-track"><span :style="{ width: `${site.share * 100}%` }" /></span></span><span class="rank-count">{{ number(site.count) }}<small>{{ (site.share * 100).toFixed(1) }}%</small></span></button></li></ol>
                 <section v-if="selectedSite" class="site-detail" aria-live="polite"><h3>{{ selectedSite.domain }}</h3><p>{{ selectedSite.count }}회 · {{ selectedSite.hostnames.length }} hostname</p><ul class="location-list"><li v-for="host in selectedHosts" :key="host.hostname"><strong>{{ host.hostname }}</strong><span v-for="(loc, index) in host.locations" :key="index" :data-location-precision="loc.display.precision">{{ loc.display.label }}<small>{{ loc.display.detail }}</small><small v-if="loc.organization">{{ loc.organization }}</small></span><small v-if="host.error">{{ host.error }}</small></li></ul><details><summary>방문 시각 {{ selectedVisits.length }}건</summary><ul class="visit-times"><li v-for="visit in selectedVisits.slice(0, 50)" :key="visit.id + visit.order">{{ timeText(visit.timestamp) }} UTC</li></ul></details></section>
               </div>
-              <div v-show="explorePanel === 'info'" class="drawer-content detail-copy"><p>표시 위치는 방문 당시 서버가 아닌 현재 DNS와 GeoIP의 추정입니다.</p><p>Google DNS에는 hostname, GeoJS에는 조회한 공용 IP가 전송됩니다. CDN·클라우드·Anycast 때문에 여러 위치가 반환될 수 있습니다.</p><p>궤적은 방문 순서의 시각적 연결이며 실제 패킷 경로가 아닙니다. 동일 좌표의 사이트는 하나의 마커로 집계합니다.</p><p v-if="progress.completed">위치 조회 {{ progress.completed }}/{{ progress.total }} · 성공 {{ progress.resolved }} · 실패 {{ progress.failed }}</p><button @click="geoOpen = true">위치 동의 및 공급자 설정</button></div>
+              <div v-show="explorePanel === 'info'" class="drawer-content detail-copy"><p>표시 위치는 방문 당시 서버가 아닌 현재 DNS와 GeoIP의 추정입니다.</p><p>Google DNS에는 hostname, GeoJS에는 조회한 공용 IP가 전송됩니다. CDN·클라우드·Anycast 때문에 여러 위치가 반환될 수 있습니다.</p><p>궤적은 방문 순서의 시각적 연결이며 실제 패킷 경로가 아닙니다. 동일 좌표의 사이트는 하나의 마커로 집계합니다.</p><p v-if="progress.completed">위치 조회 {{ progress.completed }}/{{ progress.total }} · 성공 {{ progress.resolved }} · 실패 {{ progress.failed }}</p><button @click="openLocationSettings">위치 동의 및 공급자 설정</button></div>
             </aside>
           </div>
         </section>
@@ -184,13 +190,26 @@ watch(geoOpen, value => {
     <footer v-if="!active" class="page-footer"><span>HISTORY ORBIT</span><span>내 기록은 내 기기에. 내 궤도는 내 선택으로.</span></footer>
   </div>
 
-  <dialog ref="geoDialog" class="consent-dialog" aria-labelledby="geo-consent-title" @keydown="loopDialogFocus" @close="geoOpen = false; locationButton?.focus()">
-    <div class="dialog-title"><h2 id="geo-consent-title">사이트 위치 표시</h2><button aria-label="위치 안내 닫기" @click="geoOpen = false">닫기</button></div>
-    <p>방문 사이트의 추정 서버 위치를 찾기 위해 외부 서비스를 사용합니다.</p>
-    <p class="small muted">사이트 주소(hostname)는 Google DNS로, 조회한 공용 IP는 GeoJS로 전송됩니다.</p>
-    <details><summary>자세히 보기</summary><div class="detail-copy"><p>Google DNS에 hostname이, GeoJS에 조회한 공용 IP가 전송됩니다. 외부 제공자는 요청자의 IP 등 네트워크 정보를 볼 수 있습니다.</p><p>표시 결과는 방문 당시 실제 서버 위치가 아닌 현재 추정 위치입니다. 동의하지 않아도 위치가 필요 없는 분석과 보안 기능을 사용할 수 있습니다.</p></div></details>
-    <GeolocationPanel v-model:provider="provider" :consent="consent" :querying="querying" :progress="progress" :canceled="canceled" @accept="acceptLocation" @later="geoOpen = false" @withdraw="withdrawLocation" @lookup="startLookup" @cancel="cancelLookup" />
-    <p v-if="consent" class="small muted">동의는 새 분석에도 유지되며 새로고침하면 해제됩니다. 위치 조회 동의는 Google 위험 검사 동의와 별개입니다.</p>
+  <dialog ref="geoDialog" class="consent-dialog" aria-labelledby="geo-consent-title" @keydown="loopDialogFocus" @close="dismissGeoPrompt(); locationButton?.focus()">
+    <div class="dialog-title"><h2 id="geo-consent-title">{{ combinedConsentPrompt ? '외부 조회 동의' : '사이트 위치 표시' }}</h2><button aria-label="위치 안내 닫기" @click="dismissGeoPrompt">닫기</button></div>
+    <template v-if="combinedConsentPrompt">
+      <p>사이트 위치를 표시하고 알려진 위험 정보를 확인하기 위해 외부 서비스를 사용합니다.</p>
+      <p class="small muted">hostname은 Google DNS로, 공용 IP는 GeoJS로, URL의 SHA-256 해시 접두사 4바이트는 Google Safe Browsing으로 전송됩니다.</p>
+      <details><summary>자세히 보기</summary><div class="detail-copy"><p>외부 제공자는 요청 IP 등 네트워크 정보를 볼 수 있습니다. Safe Browsing 결과는 사이트의 안전을 보증하지 않습니다.</p><p>동의하지 않아도 로컬 분석을 사용할 수 있으며, 위치 설정과 보안 화면에서 나중에 각각 시작할 수 있습니다.</p></div></details>
+      <label v-if="!reputationDeploymentKey" class="key-field">개인 Safe Browsing API 키<input v-model="reputationKeyInput" type="password" autocomplete="off" spellcheck="false" maxlength="256"></label>
+    </template>
+    <template v-else>
+      <p>방문 사이트의 추정 서버 위치를 찾기 위해 외부 서비스를 사용합니다.</p>
+      <p class="small muted">사이트 주소(hostname)는 Google DNS로, 조회한 공용 IP는 GeoJS로 전송됩니다.</p>
+      <details><summary>자세히 보기</summary><div class="detail-copy"><p>Google DNS에 hostname이, GeoJS에 조회한 공용 IP가 전송됩니다. 외부 제공자는 요청자의 IP 등 네트워크 정보를 볼 수 있습니다.</p><p>표시 결과는 방문 당시 실제 서버 위치가 아닌 현재 추정 위치입니다. 동의하지 않아도 위치가 필요 없는 분석과 보안 기능을 사용할 수 있습니다.</p></div></details>
+    </template>
+    <div v-if="combinedConsentPrompt" class="dialog-actions">
+      <button @click="dismissGeoPrompt">외부 조회 없이 계속</button>
+      <button class="primary" :disabled="reputationKeySelection.source === 'missing'" @click="acceptExternalConsent">동의하고 시작</button>
+    </div>
+    <GeolocationPanel v-else v-model:provider="provider" :consent="consent" :querying="querying" :progress="progress" :canceled="canceled" @accept="acceptLocation" @later="dismissGeoPrompt" @withdraw="withdrawLocation" @lookup="startLookup" @cancel="cancelLookup" />
+    <p v-if="combinedConsentPrompt && reputationKeySelection.source === 'missing'" class="small warning">위험 검사를 함께 시작하려면 Safe Browsing API 키가 필요합니다.</p>
+    <p v-if="consent && !combinedConsentPrompt" class="small muted">동의는 새 분석에도 유지되며 새로고침하면 해제됩니다. 위치 조회 동의는 Google 위험 검사 동의와 별개입니다.</p>
   </dialog>
 
   <dialog ref="shareDialog" class="share-dialog" aria-labelledby="share-title" @keydown="loopDialogFocus" @close="shareOpen = false">

@@ -16,6 +16,7 @@ export function useHistoryOrbit() {
   const { analysisVisits, analysisExcluded, shareExcluded, report: securityReport, change: changeExclusion, shareAllowed } = useExclusions(visits)
   const reputation = useReputation(analysisVisits, computed(() => securityReport.value.rows))
   const { threatOrders, threatDomains } = reputation
+  const combinedConsentPrompt = ref(false)
   const hosts = shallowRef<readonly HostLocation[]>([])
   const parseInfo = shallowRef<ParseResult>()
   const error = ref('')
@@ -236,6 +237,7 @@ export function useHistoryOrbit() {
     fileName.value = ''
     fileProgress.value = 0
     geoOpen.value = false
+    combinedConsentPrompt.value = false
     playing.value = false
     followCamera.value = true
     finished.value = false
@@ -280,8 +282,12 @@ export function useHistoryOrbit() {
       ready.value = false
       focus(25, 110, 2.1)
       if (!demo) {
-        if (consent.value) void lookup(false)
-        else geoOpen.value = true
+        if (consent.value && reputation.consent.value) {
+          void lookup(false)
+        } else {
+          combinedConsentPrompt.value = true
+          geoOpen.value = true
+        }
       }
     } catch (reason) {
       error.value = reason instanceof Error ? reason.message : '방문기록을 읽을 수 없습니다.'
@@ -364,6 +370,19 @@ export function useHistoryOrbit() {
     consent.value = true
     void lookup(false)
   }
+  function acceptExternalConsent() {
+    const combined = combinedConsentPrompt.value
+    combinedConsentPrompt.value = false
+    if (combined && !reputation.consent.value) {
+      reputation.accept()
+      void reputation.scan(false)
+    }
+    acceptLocation()
+  }
+  function dismissGeoPrompt() {
+    combinedConsentPrompt.value = false
+    geoOpen.value = false
+  }
   function withdrawLocation() {
     consent.value = false
     cancelLookup()
@@ -423,6 +442,7 @@ export function useHistoryOrbit() {
     startDate, stateLabels, statistics, timeline, timeText, togglePlay, viewAnalytics,
     viewComparisonPeriod, weekdays, cancelLookup, followCamera, seekCamera, selectSite,
     acceptLocation, geoOpen, locationStatus, withdrawLocation,
+    acceptExternalConsent, combinedConsentPrompt, dismissGeoPrompt,
     reputation, loadDemo, reputationStatus, currentThreat,
   }
 }

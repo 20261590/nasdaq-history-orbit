@@ -7,7 +7,7 @@ test('real providers connect uploaded visits to globe and local playback', async
   await page.goto('/')
   await page.getByTestId('file-upload').setInputFiles('tests/fixtures/history.json')
   await expect(page.getByTestId('total-visits')).toHaveText('6회')
-  await expect(page.getByRole('dialog', { name: '사이트 위치 표시' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '외부 조회 동의' })).toBeVisible()
   await page.getByRole('button', { name: '동의하고 시작' }).click()
   await expect(page.getByRole('button', { name: '조회 취소' })).toBeHidden({ timeout: 100_000 })
   await expect(page.getByTestId('globe')).not.toHaveAttribute('data-markers', '0')

@@ -50,7 +50,7 @@ test('upload consent globe analytics playback filters and sharing remain local',
   await upload(page)
   await expect(page.getByTestId('total-visits')).toHaveText('8회')
   await expect(page.getByTestId('unique-sites')).toHaveText('4개')
-  await expect(page.getByRole('dialog', { name: '사이트 위치 표시' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '외부 조회 동의' })).toBeVisible()
   expect(providerRequests).toEqual([])
   await page.getByRole('button', { name: '동의하고 시작' }).click()
   await expect(page.getByTestId('globe')).toHaveAttribute('data-markers', '2')
@@ -163,6 +163,8 @@ test('fifty thousand events retain statistics and bounded globe work', async ({ 
   await upload(page, input)
   await expect(page.getByTestId('total-visits')).toHaveText('50,000회')
   const uploadMs = Date.now() - start
+  await page.getByRole('button', { name: '외부 조회 없이 계속', exact: true }).click()
+  await page.getByRole('button', { name: '위치 설정', exact: true }).click()
   await page.getByText('고급 설정', { exact: true }).click()
   await page.getByLabel('위치 공급자').selectOption('mock')
   await page.getByRole('button', { name: '위치 조회', exact: true }).click()

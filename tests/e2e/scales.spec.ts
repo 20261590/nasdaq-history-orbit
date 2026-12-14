@@ -15,6 +15,8 @@ for (const size of [100, 1000, 10_000]) {
     })
     await expect(page.getByTestId('total-visits')).toHaveText(`${size.toLocaleString('ko-KR')}회`)
     const uploadMs = Date.now() - start
+    await page.getByRole('button', { name: '외부 조회 없이 계속', exact: true }).click()
+    await page.getByRole('button', { name: '위치 설정', exact: true }).click()
     await page.getByText('고급 설정', { exact: true }).click()
     await page.getByLabel('위치 공급자').selectOption('mock')
     await page.getByRole('button', { name: '위치 조회', exact: true }).click()

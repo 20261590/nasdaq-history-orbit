@@ -41,7 +41,8 @@ Analytics refinement primary action: open the existing Patterns or Comparison ta
 | Overview after local/demo load | Totals, location status, leading sites, hourly chart | Open detail or a tab | None |
 | Detail opened or tab revisited | The same data and retained disclosure choice | Collapse or choose another tab | None |
 | Empty filtered period | Zero counts and explicit no-observed-events state | Change filters | None |
-| Location consent absent | Purpose, Google DNS hostname and GeoJS public-IP disclosure, details and Later/accept actions | Decide whether to allow lookup | None before accept |
+| Initial external consent absent | Location and Safe Browsing purposes, every recipient/data disclosure, details and skip/accept actions | Allow both lookups once or continue locally | None before accept |
+| Location consent absent after initial choice | Purpose, Google DNS hostname and GeoJS public-IP disclosure, details and Later/accept actions | Decide whether to allow lookup | None before accept |
 | Location accepted / pending / failed | Existing progress, cancel and explicit retry states | Existing lookup actions | Existing consent-bound DNS/GeoIP only |
 | Safe Browsing consent absent | Purpose, Google hash-prefix disclosure, details and optional key input | Cancel or accept-and-start | None before its own acceptance |
 | Safe Browsing pending / failed / completed | Existing truthful status and result details | Cancel, retry, inspect or withdraw | Existing independently consented prefix lookup only |
@@ -63,5 +64,5 @@ Tonal separation and neutral borders. Glow belongs only to geographic markers an
 Native keyboard controls, 44px targets, visible focus ring, aria-live progress/errors. Charts have text summaries. Canvas has equivalent location list and description. Both system theme and explicit dark/light control supported; default dark per brief.
 
 ## 9. Ideal state and gap ledger
-New visitors choose local JSON or demo without network transmission. Imported history opens directly into 탐색. GeoIP and Safe Browsing use separate first-use consent dialogs with concise summaries and expandable technical detail. Refusing either still leaves local analysis available.
+New visitors choose local JSON or demo without network transmission. Imported history opens directly into 탐색 and presents one combined first-use dialog for GeoIP and Safe Browsing. Skipping it leaves local analysis available; later location and security actions retain their own focused consent and withdrawal controls.
 Share is implemented and covered by URL/QR/PNG/restore tests. Remaining design work should preserve the three-workspace information architecture and avoid returning global analytics, security and technical caveats to one long document.

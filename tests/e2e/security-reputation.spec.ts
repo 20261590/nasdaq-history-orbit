@@ -40,7 +40,7 @@ async function openSecurity(page: Page, input: unknown = records) {
   await page.getByTestId('file-upload').setInputFiles({
     name: 'synthetic-reputation.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(input)),
   })
-  await page.getByRole('button', { name: '나중에', exact: true }).click()
+  await page.getByRole('button', { name: '외부 조회 없이 계속', exact: true }).click()
   await page.getByRole('button', { name: '보안', exact: true }).click()
   return page.getByRole('region', { name: 'Google 위험 검사' })
 }
@@ -113,30 +113,31 @@ test('deployment key needs no personal input while consent gates requests and ex
   await expect(panel.getByRole('button', { name: '검사 결과 상세' })).toHaveCount(0)
 })
 
-test('upload opens only location consent and leaves the threat check to the security panel', async ({ page }) => {
+test('one upload consent starts both location and threat checks', async ({ page }) => {
   const calls = await mockGoogle(page)
+  const locationCalls: string[] = []
+  page.on('request', request => {
+    if (request.url().includes('dns.google')) locationCalls.push(request.url())
+  })
+  await page.route('https://dns.google/**', route => route.fulfill({ json: { Status: 3 } }))
   await page.goto('/')
   await page.getByTestId('file-upload').setInputFiles({
     name: 'synthetic-reputation.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(records)),
   })
-  const locationPrompt = page.getByRole('dialog', { name: '사이트 위치 표시' })
-  await expect(locationPrompt).toBeVisible()
+  const prompt = page.getByRole('dialog', { name: '외부 조회 동의' })
+  await expect(prompt).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(1)
-  await expect(page.getByRole('dialog', { name: 'Google 위험 검사' })).toHaveCount(0)
   await expect(page.getByTestId('total-visits')).toHaveText('4회')
   expect(calls).toEqual([])
-  await locationPrompt.getByRole('button', { name: '나중에', exact: true }).click()
-  await expect(page.getByTestId('reputation-status')).toHaveText('위험 검사 안 함')
-  await expect(page.getByTestId('current-threat')).toHaveCount(0)
-  await page.getByRole('button', { name: '보안', exact: true }).click()
-  const panel = page.getByRole('region', { name: 'Google 위험 검사' })
-  await allowLookup(page, panel)
+  await prompt.getByRole('button', { name: '동의하고 시작', exact: true }).click()
   await expect(page.getByTestId('reputation-status')).toHaveText('위협 1건')
   expect(calls.length).toBeGreaterThan(0)
-  await page.getByRole('button', { name: '탐색', exact: true }).click()
+  expect(locationCalls.length).toBeGreaterThan(0)
+  await page.getByRole('dialog', { name: '사이트 위치 표시' }).getByRole('button', { name: '위치 안내 닫기' }).click()
   await expect(page.getByTestId('current-domain')).toHaveText('example.com')
   await expect(page.getByTestId('current-threat')).toHaveText('⚠ 알려진 위협 정보 일치')
   await page.getByRole('button', { name: '보안', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Google 위험 검사' })
   await showResults(panel)
   await expect(panel.locator('[data-reputation-status="KNOWN_THREAT"]')).toHaveCount(1)
 })
