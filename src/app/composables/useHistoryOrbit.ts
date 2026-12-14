@@ -27,7 +27,8 @@ export function useHistoryOrbit() {
   const consent = ref(false)
   const geoOpen = ref(false)
   const provider = ref<'live' | 'mock'>('live')
-  const source = ref<'live' | 'mock'>('live')
+  const locationSource = ref<'live' | 'mock'>('live')
+  const historySource = ref<'live' | 'mock'>('live')
   const querying = ref(false)
   const progress = ref<LookupProgress>({ total: 0, completed: 0, resolved: 0, failed: 0 })
   const canceled = ref(false)
@@ -66,7 +67,7 @@ export function useHistoryOrbit() {
   let generation = 0
   const active = computed(() => visits.value.length > 0)
   const locationStatus = computed(() => {
-    if (source.value === 'mock') return '예시 위치'
+    if (locationSource.value === 'mock') return '예시 위치'
     if (querying.value) return '위치 조회 중'
     if (progress.value.completed && !progress.value.resolved) return '위치 조회 실패'
     if (progress.value.completed) return `위치 확인 ${progress.value.resolved}/${progress.value.total}`
@@ -143,7 +144,7 @@ export function useHistoryOrbit() {
     return undefined
   }
   const shareInput = computed(() => shareOpen.value && active.value ? buildShareInput(shareAllowed(filtered.value), hosts.value, {
-    source: source.value, comparisonVisits: shareAllowed(comparisonVisits.value),
+    source: historySource.value, comparisonVisits: shareAllowed(comparisonVisits.value),
     periods: integrationConfiguration.value.periods,
     sessionGapMinutes: integrationConfiguration.value.sessionGapMinutes,
     analysisExcludedCount: analysisExcluded.value.size,
@@ -258,7 +259,8 @@ export function useHistoryOrbit() {
     endDate.value = ''
     cursor.value = 0
     canceled.value = false
-    source.value = 'live'
+    locationSource.value = 'live'
+    historySource.value = 'live'
     provider.value = 'live'
     shareDialog.value?.close()
     shareOpen.value = false
@@ -273,7 +275,8 @@ export function useHistoryOrbit() {
       if (result.visits.length === 0) throw new Error('분석할 수 있는 공용 웹 방문기록이 없습니다. URL과 방문 시각을 확인해 주세요.')
       visits.value = result.visits
       parseInfo.value = result
-      source.value = demo ? 'mock' : 'live'
+      locationSource.value = demo ? 'mock' : 'live'
+      historySource.value = demo ? 'mock' : 'live'
       provider.value = demo ? 'mock' : 'live'
       if (demo) {
         hosts.value = createMockHosts(result.visits)
@@ -333,7 +336,7 @@ export function useHistoryOrbit() {
   }
   async function lookup(retryFailed = false) {
     if (!active.value || querying.value || (provider.value === 'live' && !consent.value)) return
-    source.value = provider.value
+    locationSource.value = provider.value
     canceled.value = false
     if (provider.value === 'mock') {
       hosts.value = createMockHosts(analysisVisits.value)
@@ -438,7 +441,7 @@ export function useHistoryOrbit() {
     hosts, hours, integrationConfiguration, jump, jumpTime, light, load, lookup, manualCamera,
     markers, motion, motionStatus, number, openShare, parseInfo, playing, progress, provider,
     querying, readFile, ready, reading, reset, rotate, securityReport, selected, selectedHosts, selectedSite,
-    selectedVisits, trail, activeVoid, pastTrails, shareDialog, shareExcluded, shareInput, shareOpen, siteFilter, source, speed,
+    selectedVisits, trail, activeVoid, pastTrails, shareDialog, shareExcluded, shareInput, shareOpen, siteFilter, source: locationSource, speed,
     startDate, stateLabels, statistics, timeline, timeText, togglePlay, viewAnalytics,
     viewComparisonPeriod, weekdays, cancelLookup, followCamera, seekCamera, selectSite,
     acceptLocation, geoOpen, locationStatus, withdrawLocation,

@@ -135,6 +135,12 @@ test('unplaceable timestamps preserve valid statistics and disclose suppressed p
   await page.getByRole('button', { name: '위치 조회', exact: true }).click()
   await expect(page.getByTestId('globe')).not.toHaveAttribute('data-markers', '0')
   await expect(page.getByTestId('globe')).toHaveAttribute('data-arcs', '0')
+  await page.getByRole('button', { name: '위치 안내 닫기' }).click()
+  await page.getByRole('button', { name: '결과 공유' }).click()
+  const shareDialog = page.getByRole('dialog', { name: '나의 궤도 공유' })
+  await expect(shareDialog).toContainText('출처: 로컬 분석')
+  await expect(shareDialog.locator('.share-kpi').filter({ hasText: '총 방문 이벤트' })).toContainText('2건')
+  await expect(shareDialog.getByRole('img', { name: '결과 요약 카드 PNG 미리보기' })).toBeVisible()
 })
 
 test('capped imports never bridge an omitted tail event in the production globe', async ({ page }) => {
