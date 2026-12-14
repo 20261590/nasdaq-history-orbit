@@ -47,6 +47,9 @@ for (const mode of ['desktop', 'mobile'] as const) {
       })
       await page.goto('/')
       await expect(page.locator('.earth-preview')).toBeVisible()
+      await expect(page.getByRole('list', { name: '개발자' }).getByRole('listitem')).toHaveText([
+        '20243864 장은영', '20261590 김지민', '20261591 김치훈',
+      ])
       await expect(page.locator('canvas')).toHaveCount(0)
       await page.getByTestId('file-upload').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{') })
       await expect(page.getByRole('alert')).toContainText('올바른 JSON')

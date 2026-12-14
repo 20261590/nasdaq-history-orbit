@@ -39,9 +39,14 @@ function drop(event: DragEvent) {
       </details>
       <p class="privacy-note">원본 파일은 기기를 떠나지 않습니다. 위치 조회는 별도의 동의를 받은 뒤 진행합니다. 공유 링크에는 원본 URL·사이트명·IP가 아닌 익명 집계만 포함됩니다.</p>
     </div>
-    <div class="welcome-orbit" aria-hidden="true">
+    <div class="welcome-orbit">
       <img class="earth-preview" :src="earthPreview" width="684" height="640" alt="" fetchpriority="high">
       <div class="orbit-caption">나의 탐색이 하나의 궤도가 되는 곳.</div>
+      <ul class="developer-credits" aria-label="개발자">
+        <li>20243864 장은영</li>
+        <li>20261590 김지민</li>
+        <li>20261591 김치훈</li>
+      </ul>
     </div>
   </section>
 </template>
